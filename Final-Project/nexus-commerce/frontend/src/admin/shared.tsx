@@ -14,10 +14,34 @@ export function Table({ head, children, empty }: { head: string[]; children: Rea
 
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-4" role="dialog" aria-modal="true" aria-label={title} onKeyDown={(e) => e.key === 'Escape' && onClose()}>
-      <div className="card my-8 w-full max-w-2xl p-6">
-        <div className="mb-4 flex items-center justify-between"><h2 className="text-xl font-bold">{title}</h2><button aria-label="Close" className="rounded-md px-2 py-1 hover:bg-slate-100" onClick={onClose}>✕</button></div>
-        {children}
+    <div
+  className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4"
+  role="dialog"
+  aria-modal="true"
+  aria-label={title}
+  onKeyDown={(e) => {
+    if (e.key === 'Escape') onClose();
+  }}
+>
+     <div className="card flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-5 py-4">
+  <h2 className="text-lg font-bold text-slate-900">
+    {title}
+  </h2>
+
+  <button
+    type="button"
+    aria-label="Close"
+    className="rounded-lg px-3 py-2 text-slate-500 transition-colors hover:bg-slate-100"
+    onClick={onClose}
+  >
+    ✕
+  </button>
+</div>
+
+<div className="min-h-0 overflow-y-auto p-4 sm:p-6">
+  {children}
+</div>
       </div>
     </div>
   );
