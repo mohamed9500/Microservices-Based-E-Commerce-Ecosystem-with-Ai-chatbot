@@ -32,7 +32,7 @@ public static partial class IntentParser
         "some","any","good","best","great","nice","one","ones","something","anything","what","which","where","how","much","does","do","have","has",
         "there","that","this","these","those","buy","purchase","like","about","tell","price","cost","stock","available","availability","cheap",
         "cheapest","expensive","under","below","over","above","than","less","more","most","least","max","maximum","budget","dollars","dollar","usd",
-        "compare","comparison","versus","vs","between","difference","better","new","newest","latest","your","store","shop","products","product","items","item","thanks","thank",
+        "compare","comparison","versus","vs","between","difference","better","new","newest","latest","your","store","shop","products","product","items","item","thanks","thank","hi","hello","hey","help","morning","evening","afternoon",
         "من","في","على","الى","إلى","عن","مع","هل","ما","ماذا","كم","أريد","اريد","ابحث","أبحث","عندكم","لدي","لدى","اي","أي","افضل","أفضل","سعر","متوفر","متاح","دولار","اقل","أقل","اكثر","أكثر","و","او","أو","لو","سمحت","ممكن","اعطني","أعطني","اقترح"
     };
 

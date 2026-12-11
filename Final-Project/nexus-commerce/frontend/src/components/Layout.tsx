@@ -1,5 +1,11 @@
 import { useEffect, useState } from "react";
-import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import {
+  Link,
+  NavLink,
+  Outlet,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 import { useT } from "../lib/i18n";
 import { useAuth } from "../store/auth";
 import { useCart } from "../store/cart";
@@ -38,7 +44,10 @@ export function Layout() {
   const wishCount = useWishlist((s) => s.ids.length);
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
+  const location = useLocation();
   const navigate = useNavigate();
+  const isAdminRoute =
+    location.pathname === "/admin" || location.pathname.startsWith("/admin/");
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -69,7 +78,9 @@ export function Layout() {
   const count = cart.cart?.itemCount ?? 0;
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div
+      className={`flex min-h-screen flex-col ${isAdminRoute ? "" : "customer-shell"}`}
+    >
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-white focus:p-3"

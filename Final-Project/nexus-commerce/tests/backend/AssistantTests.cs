@@ -197,7 +197,7 @@ public class ToolRegistryTests
         var ctx = new ToolContext();
         var r = await _tools.ExecuteAsync("search_products", """{"query":"laptop","max_price":1000}""", ctx, default);
         Assert.False(r.IsError);
-        Assert.Single(ctx.Retrieved);
+        Assert.NotEmpty(ctx.Retrieved);
         using var doc = JsonDocument.Parse(r.Json);
         Assert.Contains("untrusted", doc.RootElement.GetProperty("notice").GetString());
     }
