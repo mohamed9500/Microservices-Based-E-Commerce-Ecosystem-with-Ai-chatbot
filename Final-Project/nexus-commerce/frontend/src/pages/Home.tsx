@@ -52,9 +52,9 @@ export default function Home() {
 
   return (
     <>
-      <section className="relative overflow-hidden bg-brand-900 text-white">
+      <section className="storefront-hero relative overflow-hidden bg-brand-900 text-white">
         <div className="container-page relative py-16 sm:py-24">
-          <div className="relative z-10 max-w-2xl animate-fadeIn">
+          <div className="storefront-hero__copy relative z-10 max-w-2xl animate-fadeIn">
             <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl">
               {t("home.hero.title")}
             </h1>
@@ -78,12 +78,18 @@ export default function Home() {
             src="/images/hero-products.png"
             alt=""
             aria-hidden="true"
-            className="pointer-events-none mx-auto mt-8 block h-auto w-full max-w-[17rem] object-contain md:absolute md:right-0 md:top-1/2 md:mx-0 md:mt-0 md:w-[48%] md:max-w-none md:max-h-[90%] md:-translate-y-1/2 md:object-right"
+            className="storefront-hero__image pointer-events-none mx-auto mt-8 block h-auto w-full max-w-[17rem] object-contain md:absolute md:right-0 md:top-1/2 md:mx-0 md:mt-0 md:w-[48%] md:max-w-none md:max-h-[90%] md:-translate-y-1/2 md:object-right"
+          />
+          <img
+            src="/images/hero-cutouts/tablet.png"
+            alt=""
+            aria-hidden="true"
+            className="storefront-hero__tablet pointer-events-none"
           />
         </div>
       </section>
 
-      <section className="container-page mt-12">
+      <section className="storefront-collections container-page mt-12">
         <h2 className="mb-5 text-2xl font-bold">{t("home.collections")}</h2>
         {categories.error ? (
           <ErrorState message={categories.error} onRetry={categories.reload} />
@@ -95,7 +101,7 @@ export default function Home() {
                   <Link
                     key={c.id}
                     to={`/products?category=${c.slug}`}
-                    className="group relative overflow-hidden rounded-2xl"
+                    className="storefront-category group relative overflow-hidden rounded-2xl"
                   >
                     <img
                       src={c.imageUrl ?? ""}
@@ -118,7 +124,7 @@ export default function Home() {
         )}
       </section>
 
-      <section className="container-page mt-14">
+      <section className="storefront-featured container-page mt-14">
         <div className="mb-5 flex items-end justify-between">
           <h2 className="text-2xl font-bold">{t("home.featured")}</h2>
           <Link
