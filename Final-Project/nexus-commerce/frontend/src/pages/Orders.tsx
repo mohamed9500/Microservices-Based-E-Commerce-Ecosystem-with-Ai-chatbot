@@ -111,16 +111,16 @@ export function OrderDetailPage() {
     : result === 'success' ? { cls: 'bg-emerald-50 text-emerald-900', text: p.paid }
     : result === 'refund' ? { cls: 'bg-amber-50 text-amber-900', text: p.refundStarted }
     : result === 'failed' ? { cls: 'bg-red-50 text-red-800', text: p.declined }
-    : result === 'pending' ? { cls: 'bg-indigo-50 text-indigo-900', text: p.pending }
+    : result === 'pending' ? { cls: 'bg-brand-50 text-brand-700', text: p.pending }
     : result === 'invalid' ? { cls: 'bg-amber-50 text-amber-900', text: p.invalid } : null;
 
   return (
     <div className="container-page py-8">
       <PageTitle sub={shortDate(o.createdAtUtc, lang)}>Order #{shortId(o.id)} <StatusPill status={o.status} /></PageTitle>
       {banner && <p role="status" className={`mb-4 rounded-lg px-4 py-3 text-sm ${banner.cls}`}>{banner.text}</p>}
-      {inFlight && !isCard && <p role="status" className="mb-4 rounded-lg bg-indigo-50 px-4 py-3 text-sm text-indigo-900">{isCod ? p.inFlightCod : p.inFlightMock}</p>}
+      {inFlight && !isCard && <p role="status" className="mb-4 rounded-lg bg-brand-50 px-4 py-3 text-sm text-brand-700">{isCod ? p.inFlightCod : p.inFlightMock}</p>}
       {inFlight && isCard && (!pay || pay.canPay) && (
-        <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-indigo-50 px-4 py-3 text-sm text-indigo-900">
+        <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-brand-50 px-4 py-3 text-sm text-brand-700">
           <span>{pay?.canPay ? p.waitingCard : p.preparing}{pay?.payBeforeUtc && <> {p.payBefore} {new Date(pay.payBeforeUtc).toLocaleTimeString(lang)}</>}</span>
           {pay?.canPay && <button className="btn-primary" onClick={payByCard} disabled={paying}>{paying ? p.opening : `💳 ${p.payNow}`}</button>}
         </div>

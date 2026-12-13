@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import {
   Link,
   NavLink,
@@ -27,7 +27,7 @@ function Logo() {
       >
         N
       </span>
-      <span>
+      <span className="brand-title">
         Nexus<span className="text-brand-600">Commerce</span>
       </span>
     </Link>
@@ -48,13 +48,15 @@ export function Layout() {
   const navigate = useNavigate();
   const isAdminRoute =
     location.pathname === "/admin" || location.pathname.startsWith("/admin/");
+  const shellClass =
+    !isAdminRoute && theme === "dark" ? "customer-shell" : "";
 
   useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
   }, [lang]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.classList.toggle("dark", theme === "dark");
     document.documentElement.style.colorScheme = theme;
   }, [theme]);
@@ -79,7 +81,7 @@ export function Layout() {
 
   return (
     <div
-      className={`flex min-h-screen flex-col ${isAdminRoute ? "" : "customer-shell"}`}
+      className={`flex min-h-screen flex-col ${shellClass}`}
     >
       <a
         href="#main"

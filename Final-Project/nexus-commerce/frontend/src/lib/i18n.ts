@@ -141,10 +141,10 @@ const ar: Record<TKey, string> = {
   "lang.switch": "English",
   "theme.dark": "التبديل إلى الوضع الداكن",
   "theme.light": "التبديل إلى الوضع الفاتح",
-  "home.hero.title": "كل ما تحتاجه مختار بعناية.",
+  "home.hero.title": "كل ما تحتاجه، مختار بعناية.",
   "home.hero.sub":
     "إلكترونيات ومنتجات منزلية وأسلوب حياة بجودة عالية، مع دفع سريع ومساعد تسوق ذكي يساعدك في الاختيار.",
-  "home.hero.cta": "تسوق الآن",
+  "home.hero.cta": "تسوّق الآن",
   "home.hero.ask": "اسأل المساعد",
   "home.featured": "منتجات مميزة",
   "home.collections": "تسوّق حسب المجموعة",

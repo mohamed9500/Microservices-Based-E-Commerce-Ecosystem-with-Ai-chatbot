@@ -58,11 +58,11 @@ export default function Home() {
             <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl">
               {t("home.hero.title")}
             </h1>
-            <p className="mt-4 text-lg text-indigo-100">{t("home.hero.sub")}</p>
+            <p className="mt-4 text-lg text-white/80">{t("home.hero.sub")}</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link
                 to="/products"
-                className="btn bg-white text-brand-900 hover:bg-indigo-50"
+                className="btn-primary"
               >
                 {t("home.hero.cta")}
               </Link>

@@ -49,7 +49,7 @@ export default function OrderConfirmation() {
       <div className="container-page py-10">
         <div className="card flex flex-col items-center gap-4 px-6 py-10 text-center">
           <Spinner label={p.confirming} />
-          {search.get('payment') === 'pending' && <p role="status" className="rounded-lg bg-indigo-50 px-4 py-3 text-sm text-indigo-900">{p.pending}</p>}
+          {search.get('payment') === 'pending' && <p role="status" className="rounded-lg bg-brand-50 px-4 py-3 text-sm text-brand-700">{p.pending}</p>}
           <Link to={`/orders/${o.id}`} className="btn-secondary">{p.viewOrder}</Link>
         </div>
       </div>
