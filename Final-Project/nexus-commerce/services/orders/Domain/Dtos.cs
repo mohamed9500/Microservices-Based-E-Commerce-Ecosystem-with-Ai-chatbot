@@ -15,7 +15,7 @@ public sealed record ShippingAddress
 public sealed record CreateOrderRequest
 {
     [Required] public ShippingAddress? Shipping { get; init; }
-    /// <summary>Only mock methods exist: mock_success | mock_decline. No card data is ever accepted.</summary>
+    /// <summary>mock_success | mock_decline (simulated) | paymob_card (paid on Paymob's own page). No card data is ever accepted here.</summary>
     [Required, StringLength(30)] public string PaymentMethod { get; init; } = "mock_success";
 }
 

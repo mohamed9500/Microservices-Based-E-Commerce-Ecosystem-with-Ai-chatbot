@@ -12,7 +12,7 @@ namespace Nexus.Catalog.Endpoints;
 
 public static class CatalogEndpoints
 {
-    private const string CategoriesCacheKey = "catalog:categories:v1";
+    private const string CategoriesCacheKey = "catalog:categories:v2";
 
     public static void MapCatalogEndpoints(this WebApplication app)
     {

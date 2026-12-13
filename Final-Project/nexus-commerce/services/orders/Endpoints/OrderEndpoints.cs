@@ -22,7 +22,7 @@ public static class OrderEndpoints
             req.Validated();
             req!.Shipping.Validated();
             if (!PaymentMethods.All.Contains(req.PaymentMethod))
-                throw new ValidationFailedException("paymentMethod", $"Unsupported payment method. Allowed (mock only): {string.Join(", ", PaymentMethods.All)}.");
+                throw new ValidationFailedException("paymentMethod", $"Unsupported payment method. Allowed: {string.Join(", ", PaymentMethods.All)}.");
 
             var userId = http.User.GetUserId();
             var key = http.Request.Headers["Idempotency-Key"].FirstOrDefault()?.Trim();
