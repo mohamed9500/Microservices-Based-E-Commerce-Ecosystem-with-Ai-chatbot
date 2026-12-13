@@ -98,6 +98,7 @@ export function OrderDetailPage() {
   const o = order.data;
   const stepIndex = STEPS.indexOf(o.status as (typeof STEPS)[number]);
   const isCard = o.paymentMethod === 'paymob_card';
+  const isCod = o.paymentMethod === 'cash_on_delivery';
   const pay = payment.data;
   const banner = result === 'success' ? { cls: 'bg-emerald-50 text-emerald-900', text: p.paid }
     : result === 'failed' ? { cls: 'bg-red-50 text-red-800', text: p.declined }
@@ -108,7 +109,7 @@ export function OrderDetailPage() {
     <div className="container-page py-8">
       <PageTitle sub={shortDate(o.createdAtUtc, lang)}>Order #{shortId(o.id)} <StatusPill status={o.status} /></PageTitle>
       {banner && <p role="status" className={`mb-4 rounded-lg px-4 py-3 text-sm ${banner.cls}`}>{banner.text}</p>}
-      {inFlight && !isCard && <p role="status" className="mb-4 rounded-lg bg-indigo-50 px-4 py-3 text-sm text-indigo-900">{p.inFlightMock}</p>}
+      {inFlight && !isCard && <p role="status" className="mb-4 rounded-lg bg-indigo-50 px-4 py-3 text-sm text-indigo-900">{isCod ? p.inFlightCod : p.inFlightMock}</p>}
       {inFlight && isCard && (!pay || pay.canPay) && (
         <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-indigo-50 px-4 py-3 text-sm text-indigo-900">
           <span>{pay?.canPay ? p.waitingCard : p.preparing}{pay?.payBeforeUtc && <> {p.payBefore} {new Date(pay.payBeforeUtc).toLocaleTimeString(lang)}</>}</span>
@@ -141,7 +142,7 @@ export function OrderDetailPage() {
           {pay && (
             <div className="card space-y-1 p-4 text-sm">
               <h2 className="mb-1 font-semibold">{p.title}</h2>
-              <p>Status: <strong>{pay.status}</strong>{isCard && <> · {p.card}</>}</p>
+              <p>Status: <strong>{pay.status}</strong>{isCard && <> · {p.card}</>}{isCod && <> · {p.cod}</>}</p>
               {pay.chargedAmount != null && pay.chargedCurrency && <p>{p.charged}: <strong>{money(pay.chargedAmount, pay.chargedCurrency, lang)}</strong></p>}
               {pay.canPay && pay.failureReason && <p className="text-red-700">{p.declined}</p>}
               {pay.status === 'RefundRequired' && <p className="text-amber-800">{p.refund}</p>}

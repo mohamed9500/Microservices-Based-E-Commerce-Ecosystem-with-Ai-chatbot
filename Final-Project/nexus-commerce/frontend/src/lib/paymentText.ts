@@ -1,7 +1,8 @@
 import type { Lang } from './i18n';
 
 /**
- * Texts for the card checkout (Paymob). Kept beside i18n.ts so that file stays untouched;
+ * Texts for the checkout payment options (Paymob card, cash on delivery) and the order confirmation page.
+ * Kept beside i18n.ts so that file stays untouched;
  * both languages must have the same keys (checked by a test).
  */
 const en = {
@@ -25,6 +26,23 @@ const en = {
   charged: 'Amount charged',
   refund: 'This order was cancelled after payment; the store will refund it.',
   inFlightMock: 'We are reserving your items and processing the (mock) payment. This page updates automatically.',
+  cod: 'Cash on delivery',
+  codHint: 'Pay in cash to the courier when your order arrives. Nothing is charged online.',
+  codPay: 'Pay on delivery',
+  inFlightCod: 'We are reserving your items. Your order will be confirmed in a moment. This page updates automatically.',
+  confirming: 'Confirming your order...',
+  successTitle: 'Payment successful',
+  successCodTitle: 'Order confirmed',
+  successThanks: 'Thank you! Your order has been placed and is being prepared.',
+  successCodThanks: 'Thank you! Your order has been placed. Please have the amount ready when the courier arrives.',
+  orderNumber: 'Order number',
+  amountPaid: 'Amount paid',
+  amountDue: 'Amount to pay on delivery',
+  paymentMethod: 'Payment method',
+  mockMethod: 'Demo payment (no real money)',
+  items: 'Items',
+  viewOrder: 'View order details',
+  backToStore: 'Back to store',
 };
 
 const ar: typeof en = {
@@ -48,6 +66,23 @@ const ar: typeof en = {
   charged: 'المبلغ المدفوع',
   refund: 'تم إلغاء هذا الطلب بعد الدفع؛ سيقوم المتجر برد المبلغ.',
   inFlightMock: 'جارٍ حجز منتجاتك ومعالجة الدفع (التجريبي). تتحدث هذه الصفحة تلقائيًا.',
+  cod: 'الدفع عند الاستلام',
+  codHint: 'ادفع نقدًا لمندوب التوصيل عند وصول طلبك. لا يتم خصم أي مبلغ أونلاين.',
+  codPay: 'الدفع عند الاستلام',
+  inFlightCod: 'جارٍ حجز منتجاتك. سيتم تأكيد طلبك خلال لحظات. تتحدث هذه الصفحة تلقائيًا.',
+  confirming: 'جارٍ تأكيد طلبك...',
+  successTitle: 'تم الدفع بنجاح',
+  successCodTitle: 'تم تأكيد طلبك',
+  successThanks: 'شكرًا لك! تم تسجيل طلبك وجارٍ تجهيزه.',
+  successCodThanks: 'شكرًا لك! تم تسجيل طلبك. يرجى تجهيز المبلغ عند وصول مندوب التوصيل.',
+  orderNumber: 'رقم الطلب',
+  amountPaid: 'المبلغ المدفوع',
+  amountDue: 'المبلغ المطلوب عند الاستلام',
+  paymentMethod: 'طريقة الدفع',
+  mockMethod: 'دفع تجريبي (بدون أموال حقيقية)',
+  items: 'المنتجات',
+  viewOrder: 'عرض تفاصيل الطلب',
+  backToStore: 'العودة إلى المتجر',
 };
 
 export const paymentTexts: Record<Lang, typeof en> = { en, ar };

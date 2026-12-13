@@ -11,6 +11,9 @@ namespace Nexus.Payments.Messaging;
 
 public sealed class PaymentHandlers(PaymentDb db, IPaymentProvider provider, IOptions<PaymobOptions> paymob, ILogger<PaymentHandlers> logger)
 {
+    /// <summary>Provider name stored on cash-on-delivery payments.</summary>
+    public const string CashOnDeliveryProvider = "cod";
+
     public async Task OnInventoryReservedAsync(InventoryReserved e, CancellationToken ct)
     {
         if (await db.Payments.AnyAsync(p => p.OrderId == e.OrderId, ct)) return; // already handled
@@ -31,6 +34,20 @@ public sealed class PaymentHandlers(PaymentDb db, IPaymentProvider provider, IOp
                 hosted.FailureReason = "Card payments are not configured on this store.";
                 db.EnqueueEvent(new PaymentFailed(e.OrderId, hosted.FailureReason));
             }
+            return;
+        }
+
+        if (PaymentMethods.IsCashOnDelivery(e.PaymentMethod))
+        {
+            // Cash on delivery: nothing to charge now. The order is confirmed and the courier collects the total.
+            var cod = new Payment
+            {
+                OrderId = e.OrderId, UserId = e.UserId, Amount = e.Total, Currency = e.Currency,
+                Provider = CashOnDeliveryProvider, IsMock = false, PaymentMethod = e.PaymentMethod,
+                Status = PaymentStatus.CollectOnDelivery
+            };
+            db.Payments.Add(cod);
+            db.EnqueueEvent(new PaymentAuthorized(e.OrderId, cod.Id, e.Total, e.Currency, CashOnDeliveryProvider));
             return;
         }
 
@@ -56,7 +73,7 @@ public sealed class PaymentHandlers(PaymentDb db, IPaymentProvider provider, IOp
         }
     }
 
-    /// <summary>Order cancelled: void a mock authorisation, close an unpaid card checkout, flag a paid card order for refund.</summary>
+    /// <summary>Order cancelled: void a mock authorisation, close an unpaid card checkout or cash-on-delivery order, flag a paid card order for refund.</summary>
     public async Task OnOrderCancelledAsync(OrderCancelled e, CancellationToken ct)
     {
         var payment = await db.Payments.FirstOrDefaultAsync(p => p.OrderId == e.OrderId, ct);
@@ -66,6 +83,10 @@ public sealed class PaymentHandlers(PaymentDb db, IPaymentProvider provider, IOp
             case PaymentStatus.AwaitingCustomer:
                 payment.Status = PaymentStatus.Voided;
                 payment.FailureReason = "Order cancelled before payment.";
+                break;
+            case PaymentStatus.CollectOnDelivery:
+                payment.Status = PaymentStatus.Voided;
+                payment.FailureReason = "Cash-on-delivery order cancelled; nothing to collect.";
                 break;
             case PaymentStatus.Authorized when payment.Provider == "paymob":
                 // Paymob card payments are captured immediately; the refund is done from the Paymob dashboard.

@@ -24,6 +24,7 @@ public static class PaymentEndpoints
                 new { id = PaymentMethods.MockSuccess, kind = "mock" },
                 new { id = PaymentMethods.MockDecline, kind = "mock" }
             };
+            methods.Insert(0, new { id = PaymentMethods.CashOnDelivery, kind = "cod" });
             if (o.Enabled) methods.Insert(0, new { id = PaymentMethods.PaymobCard, kind = "card" });
             return Results.Ok(new { methods, paymob = new { enabled = o.Enabled, testMode = o.Enabled && o.TestMode, currency = o.Currency } });
         }).WithTags("Payments").RequireAuthorization("authenticated");
@@ -70,7 +71,7 @@ public static class PaymentEndpoints
         }).WithTags("Payments: Paymob").AllowAnonymous();
 
         // Paymob sends the customer's browser here after the payment page. Verified like the webhook, then the
-        // customer is sent back to their order page in the storefront.
+        // customer is sent to the order confirmation page (or back to the order page if the card was declined).
         app.MapGet("/api/payments/paymob/return", async (HttpContext http, PaymobCheckoutService checkout, IOptions<PaymobOptions> po,
             ILoggerFactory lf, CancellationToken ct) =>
         {
@@ -91,7 +92,10 @@ public static class PaymentEndpoints
                 CallbackOutcome.Declined => "failed",
                 _ => t.Success ? "success" : "failed"
             };
-            return Results.Redirect($"{front}/orders/{id}?payment={status}");
+            // Paid (or still being confirmed by Paymob): the "payment successful" page, which waits for the order to be
+            // confirmed. Declined, or paid after the order was already cancelled: the order page, which explains it.
+            var toConfirmation = t.Pending || result.Outcome == CallbackOutcome.Paid;
+            return Results.Redirect(toConfirmation ? $"{front}/order-confirmation/{id}?payment={status}" : $"{front}/orders/{id}?payment={status}");
         }).WithTags("Payments: Paymob").AllowAnonymous();
 
         app.MapGet("/api/admin/payments", async (PaymentDb db, IOptions<PaymobOptions> po, string? status, int? page, int? pageSize, CancellationToken ct) =>
