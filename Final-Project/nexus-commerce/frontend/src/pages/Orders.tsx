@@ -7,6 +7,7 @@ import { useAsync } from '../lib/hooks';
 import { useT } from '../lib/i18n';
 import { payText } from '../lib/paymentText';
 import type { Order, Paged, Payment } from '../lib/types';
+import { useCart } from '../store/cart';
 import { toast } from '../store/toast';
 import { useState } from 'react';
 
@@ -88,6 +89,11 @@ export function OrderDetailPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoPay, payment.data?.canPay]);
 
+  // Paid: the cart service has emptied the ordered items, so re-read the cart. A cancelled or expired order keeps it.
+  useEffect(() => {
+    if (order.data?.status === 'Confirmed') useCart.getState().refresh().catch(() => undefined);
+  }, [order.data?.status]);
+
   const cancel = async () => {
     try { await api(`/api/orders/${id}/cancel`, { method: 'POST' }); toast.success('Order cancelled.'); order.reload(); }
     catch (e) { toast.error(e instanceof ApiError ? e.message : 'Could not cancel the order.'); }
@@ -100,7 +106,10 @@ export function OrderDetailPage() {
   const isCard = o.paymentMethod === 'paymob_card';
   const isCod = o.paymentMethod === 'cash_on_delivery';
   const pay = payment.data;
-  const banner = result === 'success' ? { cls: 'bg-emerald-50 text-emerald-900', text: p.paid }
+  // Never show "payment received" on an order that was cancelled: that payment has to be refunded instead.
+  const banner = o.status === 'Cancelled' && result === 'success' ? { cls: 'bg-amber-50 text-amber-900', text: p.refundStarted }
+    : result === 'success' ? { cls: 'bg-emerald-50 text-emerald-900', text: p.paid }
+    : result === 'refund' ? { cls: 'bg-amber-50 text-amber-900', text: p.refundStarted }
     : result === 'failed' ? { cls: 'bg-red-50 text-red-800', text: p.declined }
     : result === 'pending' ? { cls: 'bg-indigo-50 text-indigo-900', text: p.pending }
     : result === 'invalid' ? { cls: 'bg-amber-50 text-amber-900', text: p.invalid } : null;
@@ -117,6 +126,11 @@ export function OrderDetailPage() {
         </div>
       )}
       {o.status === 'Cancelled' && <p role="alert" className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">This order was cancelled. {o.failureReason}</p>}
+      {pay?.status === 'Expired' && (
+        <p role="status" className="mb-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          {p.expired} <Link to="/products" className="font-semibold underline">{p.expiredAction}</Link>
+        </p>
+      )}
       {o.status !== 'Cancelled' && (
         <ol className="mb-6 grid grid-cols-5 gap-2 text-center text-xs" aria-label="Order progress">
           {STEPS.map((s, i) => <li key={s} className={`rounded-lg px-1 py-2 ${i <= stepIndex ? 'bg-brand-600 font-semibold text-white' : 'bg-slate-200 text-slate-600'}`}>{s === 'AwaitingPayment' ? 'Payment' : s}</li>)}

@@ -20,21 +20,30 @@ export default function Checkout() {
   const user = useAuth((s) => s.user);
   const { cart, refresh } = useCart();
   const [form, setForm] = useState({ fullName: user?.fullName ?? '', line1: user?.addressLine ?? '', city: user?.city ?? '', postalCode: user?.postalCode ?? '', country: user?.country ?? '', phone: user?.phone ?? '' });
-  const [method, setMethod] = useState<PayMethod>('mock_success');
+  const [method, setMethod] = useState<PayMethod>('paymob_card');
   const [cardInfo, setCardInfo] = useState<PaymentMethodsInfo['paymob'] | null>(null);
   const [codEnabled, setCodEnabled] = useState(false);
+  // Demo payments are a development feature: the server decides whether this store offers them at all.
+  const [allowMock, setAllowMock] = useState(false);
+  const [phoneConfirmed, setPhoneConfirmed] = useState(false);
   const p = payText(lang);
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [idempotencyKey] = useState(() => crypto.randomUUID());
 
   useEffect(() => { refresh().catch(() => undefined); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
-  // Offer card payment only when the store has Paymob configured (default to it when it is), and cash on delivery when the store offers it.
+  // Offer only the methods this store actually has: card when Paymob is configured, cash on delivery, and the
+  // simulated ones only when the server allows demo payments.
   useEffect(() => {
     api<PaymentMethodsInfo>('/api/payments/methods')
       .then((info) => {
-        setCodEnabled(info.methods?.some((m) => m.id === 'cash_on_delivery') ?? false);
-        if (info.paymob?.enabled) { setCardInfo(info.paymob); setMethod('paymob_card'); }
+        const ids = (info.methods ?? []).map((m) => m.id);
+        const card = info.paymob?.enabled ? info.paymob : null;
+        const cod = ids.includes('cash_on_delivery');
+        setCardInfo(card);
+        setCodEnabled(cod);
+        setAllowMock(info.allowMock === true);
+        setMethod(card ? 'paymob_card' : cod ? 'cash_on_delivery' : 'mock_success');
       })
       .catch(() => undefined);
   }, []);
@@ -51,9 +60,13 @@ export default function Checkout() {
     try {
       const order = await api<Order>('/api/orders', {
         method: 'POST', headers: { 'Idempotency-Key': idempotencyKey },
-        body: { shipping: { fullName: form.fullName, line1: form.line1, city: form.city, postalCode: form.postalCode, country: form.country, phone: form.phone }, paymentMethod: method },
+        body: {
+          shipping: { fullName: form.fullName, line1: form.line1, city: form.city, postalCode: form.postalCode, country: form.country, phone: form.phone },
+          paymentMethod: method,
+          phoneConfirmed: method === 'cash_on_delivery' ? phoneConfirmed : false,
+        },
       });
-      useCart.getState().reset();
+      // The cart is only cleared once the order is confirmed: a payment that fails must not lose what the customer picked.
       toast.success('Order placed. Confirming...');
       // For card payments the order page opens Paymob's payment page as soon as the items are reserved.
       // Every other method goes to the confirmation page, which waits for the order to be confirmed.
@@ -88,7 +101,7 @@ export default function Checkout() {
             </div>
           </section>
           <fieldset className="card space-y-3 p-5">
-            <legend className="px-1 text-lg font-semibold">{cardInfo || codEnabled ? p.title : t('checkout.payment')}</legend>
+            <legend className="px-1 text-lg font-semibold">{cardInfo || codEnabled || allowMock ? p.title : t('checkout.payment')}</legend>
             {cardInfo && (
               <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-3 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
                 <input type="radio" name="pm" className="mt-1" checked={method === 'paymob_card'} onChange={() => setMethod('paymob_card')} />
@@ -100,23 +113,39 @@ export default function Checkout() {
               </label>
             )}
             {codEnabled && (
-              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-3 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
-                <input type="radio" name="pm" className="mt-1" checked={method === 'cash_on_delivery'} onChange={() => setMethod('cash_on_delivery')} />
-                <span>
-                  <span className="block font-medium">💵 {p.cod}</span>
-                  <span className="block text-sm text-slate-500">{p.codHint}</span>
-                </span>
-              </label>
+              <div className="rounded-xl border border-slate-200 p-3 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
+                <label className="flex cursor-pointer items-start gap-3">
+                  <input type="radio" name="pm" className="mt-1" checked={method === 'cash_on_delivery'} onChange={() => setMethod('cash_on_delivery')} />
+                  <span>
+                    <span className="block font-medium">💵 {p.cod}</span>
+                    <span className="block text-sm text-slate-500">{p.codHint}</span>
+                  </span>
+                </label>
+                {method === 'cash_on_delivery' && (
+                  <label className="mt-3 flex cursor-pointer items-start gap-2 border-t border-slate-200 pt-3 text-sm">
+                    <input type="checkbox" className="mt-0.5" checked={phoneConfirmed} onChange={(e) => setPhoneConfirmed(e.target.checked)} required />
+                    <span>
+                      <span className="block font-medium">{p.codConfirm}</span>
+                      <span className="block text-slate-500">{p.codConfirmHint}</span>
+                      {errors.phoneConfirmed && <span className="block text-red-600">{errors.phoneConfirmed}</span>}
+                    </span>
+                  </label>
+                )}
+              </div>
             )}
-            {cardInfo || codEnabled
-              ? <p className="pt-1 text-sm font-medium text-slate-500">{p.mockTitle}</p>
-              : <p role="note" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">{t('checkout.mockNotice')}</p>}
-            {(['mock_success', 'mock_decline'] as const).map((m) => (
-              <label key={m} className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 p-3 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
-                <input type="radio" name="pm" checked={method === m} onChange={() => setMethod(m)} />
-                <span>{m === 'mock_success' ? t('checkout.mockSuccess') : t('checkout.mockDecline')}</span>
-              </label>
-            ))}
+            {allowMock && (
+              <>
+                {cardInfo || codEnabled
+                  ? <p className="pt-1 text-sm font-medium text-slate-500">{p.mockTitle}</p>
+                  : <p role="note" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">{t('checkout.mockNotice')}</p>}
+                {(['mock_success', 'mock_decline'] as const).map((m) => (
+                  <label key={m} className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 p-3 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
+                    <input type="radio" name="pm" checked={method === m} onChange={() => setMethod(m)} />
+                    <span>{m === 'mock_success' ? t('checkout.mockSuccess') : t('checkout.mockDecline')}</span>
+                  </label>
+                ))}
+              </>
+            )}
           </fieldset>
         </div>
         <aside className="card h-fit space-y-3 p-5">

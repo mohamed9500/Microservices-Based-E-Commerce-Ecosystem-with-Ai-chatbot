@@ -14,6 +14,7 @@ public static class PaymentSchemaUpgrade
         "IF COL_LENGTH('Payments', 'PaymentMethod') IS NULL ALTER TABLE [Payments] ADD [PaymentMethod] nvarchar(30) NULL;",
         "IF COL_LENGTH('Payments', 'ProviderOrderId') IS NULL ALTER TABLE [Payments] ADD [ProviderOrderId] bigint NULL;",
         "IF COL_LENGTH('Payments', 'ProviderTransactionId') IS NULL ALTER TABLE [Payments] ADD [ProviderTransactionId] nvarchar(50) NULL;",
+        "IF COL_LENGTH('Payments', 'DuplicateTransactionId') IS NULL ALTER TABLE [Payments] ADD [DuplicateTransactionId] nvarchar(50) NULL;",
         "IF COL_LENGTH('Payments', 'ChargedAmountCents') IS NULL ALTER TABLE [Payments] ADD [ChargedAmountCents] bigint NULL;",
         "IF COL_LENGTH('Payments', 'ChargedCurrency') IS NULL ALTER TABLE [Payments] ADD [ChargedCurrency] nvarchar(3) NULL;",
         "IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Payments_ProviderOrderId' AND object_id = OBJECT_ID('Payments')) CREATE INDEX [IX_Payments_ProviderOrderId] ON [Payments] ([ProviderOrderId]);",

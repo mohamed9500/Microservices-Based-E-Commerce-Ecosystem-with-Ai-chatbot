@@ -15,18 +15,25 @@ public static class PaymentEndpoints
 {
     public static void MapPaymentEndpoints(this WebApplication app)
     {
-        // Which payment methods the checkout page may offer.
-        app.MapGet("/api/payments/methods", (IOptions<PaymobOptions> po) =>
+        // Which payment methods the checkout page may offer. Demo (mock) methods are development-only: they are
+        // listed only when the deployment allows them, so a live store shows card and cash on delivery only.
+        app.MapGet("/api/payments/methods", (IOptions<PaymobOptions> po, PaymentPolicy policy) =>
         {
             var o = po.Value;
-            var methods = new List<object>
+            var methods = new List<object>();
+            if (o.Enabled) methods.Add(new { id = PaymentMethods.PaymobCard, kind = "card" });
+            methods.Add(new { id = PaymentMethods.CashOnDelivery, kind = "cod" });
+            if (policy.AllowMock)
             {
-                new { id = PaymentMethods.MockSuccess, kind = "mock" },
-                new { id = PaymentMethods.MockDecline, kind = "mock" }
-            };
-            methods.Insert(0, new { id = PaymentMethods.CashOnDelivery, kind = "cod" });
-            if (o.Enabled) methods.Insert(0, new { id = PaymentMethods.PaymobCard, kind = "card" });
-            return Results.Ok(new { methods, paymob = new { enabled = o.Enabled, testMode = o.Enabled && o.TestMode, currency = o.Currency } });
+                methods.Add(new { id = PaymentMethods.MockSuccess, kind = "mock" });
+                methods.Add(new { id = PaymentMethods.MockDecline, kind = "mock" });
+            }
+            return Results.Ok(new
+            {
+                methods,
+                allowMock = policy.AllowMock,
+                paymob = new { enabled = o.Enabled, testMode = o.Enabled && o.TestMode, currency = o.Currency }
+            });
         }).WithTags("Payments").RequireAuthorization("authenticated");
 
         app.MapGet("/api/payments/order/{orderId:guid}", async (Guid orderId, HttpContext http, PaymentDb db, IOptions<PaymobOptions> po, CancellationToken ct) =>
@@ -62,7 +69,7 @@ public static class PaymentEndpoints
                 if (!string.Equals(type, "TRANSACTION", StringComparison.OrdinalIgnoreCase)) return Results.Ok();
                 if (!PaymobCallbacks.Verify(PaymobCallbacks.ConcatFromObject(obj), http.Request.Query["hmac"], po.Value.HmacSecret))
                 {
-                    log.LogWarning("Rejected a Paymob callback with an invalid HMAC.");
+                    log.LogWarning("Rejected a Paymob callback with an invalid HMAC. If every callback is rejected, Payments:Paymob:HmacSecret does not match the Paymob dashboard.");
                     return Results.Unauthorized();
                 }
                 await checkout.ApplyAsync(PaymobCallbacks.ParseObject(obj), ct);
@@ -78,22 +85,29 @@ public static class PaymentEndpoints
             var o = po.Value;
             var front = o.FrontendUrl.TrimEnd('/');
             string? Q(string k) => http.Request.Query.TryGetValue(k, out var v) ? v.ToString() : null;
+            var t = PaymobCallbacks.ParseQuery(Q);
             if (!PaymobCallbacks.Verify(PaymobCallbacks.ConcatFromQuery(Q), Q("hmac"), o.HmacSecret))
             {
-                lf.CreateLogger("Paymob.Return").LogWarning("Rejected a Paymob redirect with an invalid HMAC.");
-                return Results.Redirect($"{front}/orders?payment=invalid");
+                // A missing or altered query field breaks the signature even when the payment itself is genuine.
+                // Log which fields were absent (names only), and still take the customer to their own order, where the
+                // webhook's server-to-server confirmation decides the real status.
+                lf.CreateLogger("Paymob.Return").LogWarning("Rejected a Paymob redirect with an invalid HMAC. Missing fields: {Missing}.",
+                    string.Join(", ", PaymobCallbacks.MissingFields(Q)) is { Length: > 0 } missing ? missing : "(none)");
+                var known = await checkout.FindOrderIdAsync(t, ct);
+                return Results.Redirect(known is { } k ? $"{front}/orders/{k}?payment=invalid" : $"{front}/orders?payment=invalid");
             }
-            var t = PaymobCallbacks.ParseQuery(Q);
             var result = await checkout.ApplyAsync(t, ct);
             if (result.OrderId is not { } id) return Results.Redirect($"{front}/orders");
             var status = t.Pending ? "pending" : result.Outcome switch
             {
-                CallbackOutcome.Paid or CallbackOutcome.PaidAfterCancel => "success",
+                CallbackOutcome.Paid => "success",
+                // Paid on a cancelled/expired order, or paid twice: the money has to go back, never "success".
+                CallbackOutcome.PaidAfterCancel or CallbackOutcome.DuplicatePayment => "refund",
                 CallbackOutcome.Declined => "failed",
                 _ => t.Success ? "success" : "failed"
             };
             // Paid (or still being confirmed by Paymob): the "payment successful" page, which waits for the order to be
-            // confirmed. Declined, or paid after the order was already cancelled: the order page, which explains it.
+            // confirmed. Declined, refunded or paid after the order was already cancelled: the order page, which explains it.
             var toConfirmation = t.Pending || result.Outcome == CallbackOutcome.Paid;
             return Results.Redirect(toConfirmation ? $"{front}/order-confirmation/{id}?payment={status}" : $"{front}/orders/{id}?payment={status}");
         }).WithTags("Payments: Paymob").AllowAnonymous();

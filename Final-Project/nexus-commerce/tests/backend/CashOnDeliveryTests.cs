@@ -24,7 +24,7 @@ public class CashOnDeliveryPaymentTests
     private static (PaymentDb db, PaymentHandlers handlers) Setup()
     {
         var db = new PaymentDb(new DbContextOptionsBuilder<PaymentDb>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
-        return (db, new PaymentHandlers(db, new MockPaymentProvider(), Options.Create(new PaymobOptions()), NullLogger<PaymentHandlers>.Instance));
+        return (db, new PaymentHandlers(db, PaymentPolicy.AllowAll, new MockPaymentProvider(), Options.Create(new PaymobOptions()), NullLogger<PaymentHandlers>.Instance));
     }
 
     private static async Task<(PaymentDb db, PaymentHandlers h, Guid orderId)> ReservedCodOrder()

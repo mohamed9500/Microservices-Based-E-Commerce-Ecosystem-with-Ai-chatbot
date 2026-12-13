@@ -15,6 +15,11 @@ public sealed class NotificationHandlers(NotificationDb db, IEmailSender sender,
     public static readonly Guid StoreOwnerUserId = Guid.Empty;
 
     private static string Money(decimal v, string currency) => $"{v.ToString("0.00", CultureInfo.InvariantCulture)} {currency}";
+    /// <summary>The amount the card was actually charged, when the provider charged a different currency.</summary>
+    private static string? ChargedLine(OrderConfirmed e) =>
+        e.ChargedAmount is { } charged && !string.IsNullOrWhiteSpace(e.ChargedCurrency)
+            ? Money(charged, e.ChargedCurrency)
+            : null;
     private static string ShortRef(Guid id) => id.ToString("N")[..8].ToUpperInvariant();
 
     public static string BuildConfirmationBody(OrderConfirmed e)
@@ -24,6 +29,8 @@ public sealed class NotificationHandlers(NotificationDb db, IEmailSender sender,
         sb.AppendLine($"Order reference: {e.OrderId}");
         foreach (var i in e.Items) sb.AppendLine($" - {i.Quantity} x {i.Name} @ {i.UnitPrice:0.00} {e.Currency}");
         sb.AppendLine().AppendLine($"Total: {e.Total:0.00} {e.Currency}");
+        if (ChargedLine(e) is { } chargedTotal && !string.Equals(e.ChargedCurrency, e.Currency, StringComparison.OrdinalIgnoreCase))
+            sb.AppendLine($"Charged to your card: {chargedTotal}");
         if (IsCashOnDelivery(e))
             sb.AppendLine().AppendLine($"Payment: cash on delivery. Please have {Money(e.Total, e.Currency)} ready for the courier when your order arrives.");
         return sb.ToString();
@@ -63,6 +70,7 @@ public sealed class NotificationHandlers(NotificationDb db, IEmailSender sender,
         if (e.Subtotal is { } sub) sb.AppendLine($"Subtotal:  {Money(sub, e.Currency)}");
         if (e.ShippingFee is { } fee) sb.AppendLine($"Shipping:  {(fee == 0 ? "Free" : Money(fee, e.Currency))}");
         sb.AppendLine($"TOTAL:     {Money(e.Total, e.Currency)}");
+        if (ChargedLine(e) is { } charged) sb.AppendLine($"CHARGED:   {charged} on the card (the receipt the customer sees)");
         if (IsCashOnDelivery(e)) sb.AppendLine($"COLLECT:   {Money(e.Total, e.Currency)} in cash from the customer on delivery.");
         return sb.ToString();
     }
@@ -87,9 +95,23 @@ public sealed class NotificationHandlers(NotificationDb db, IEmailSender sender,
         await SendAsync(e.UserId, e.OrderId, "order-cancelled", e.UserEmail, "Your Nexus Commerce order was cancelled",
             $"Order {e.OrderId} was cancelled.\nReason: {e.Reason}\nNo charge remains on this order.", ct);
 
+    /// <summary>
+    /// Sends one email and records the attempt. Every failure is recorded as a Failed notification: a mail problem
+    /// must never throw out of the handler, because that dead-letters the order event and the customer never hears
+    /// about a paid order.
+    /// </summary>
     private async Task SendAsync(Guid userId, Guid orderId, string kind, string to, string subject, string body, CancellationToken ct)
     {
-        var result = await sender.SendAsync(new EmailMessage(to, subject, body), ct);
+        EmailResult result;
+        try
+        {
+            result = await sender.SendAsync(new EmailMessage(to, subject, body), ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "Sending {Kind} to {To} failed; the order flow continues.", kind, to);
+            result = new EmailResult("Failed", "unknown", ex.Message.Length > 300 ? ex.Message[..300] : ex.Message);
+        }
         db.Notifications.Add(new NotificationRecord
         {
             UserId = userId, OrderId = orderId, Kind = kind, ToEmail = to, Subject = subject, Body = body,

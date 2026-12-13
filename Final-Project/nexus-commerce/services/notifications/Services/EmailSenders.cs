@@ -21,6 +21,10 @@ public sealed class LoggingEmailSender(ILogger<LoggingEmailSender> logger) : IEm
     }
 }
 
+/// <summary>
+/// Sends through an SMTP server. It never throws: an unreachable server, a rejected login or a bad address returns
+/// a Failed result, so one email cannot dead-letter the order notification that carries it.
+/// </summary>
 public sealed class SmtpEmailSender(IConfiguration config, ILogger<SmtpEmailSender> logger) : IEmailSender
 {
     public async Task<EmailResult> SendAsync(EmailMessage m, CancellationToken ct)
@@ -31,6 +35,8 @@ public sealed class SmtpEmailSender(IConfiguration config, ILogger<SmtpEmailSend
             using var client = new SmtpClient(s["Host"], s.GetValue("Port", 587))
             {
                 EnableSsl = s.GetValue("EnableSsl", true),
+                // A mail server that hangs must not hold the message open: the default is 100 seconds.
+                Timeout = Math.Clamp(s.GetValue("TimeoutSeconds", 10), 1, 120) * 1000,
                 Credentials = string.IsNullOrEmpty(s["User"]) ? null : new NetworkCredential(s["User"], s["Password"])
             };
             // Gmail (and most providers) only accept mail "from" the signed-in account, so fall back to the SMTP user.
@@ -39,8 +45,10 @@ public sealed class SmtpEmailSender(IConfiguration config, ILogger<SmtpEmailSend
             await client.SendMailAsync(mail, ct);
             return new EmailResult("Sent", "smtp", null);
         }
-        catch (Exception ex) when (ex is SmtpException or InvalidOperationException or FormatException)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            // Anything at all (socket errors, authentication failures, malformed addresses) is a failed email,
+            // never an exception that kills the handler and dead-letters the order event.
             logger.LogError(ex, "SMTP send failed for {To}", m.To);
             return new EmailResult("Failed", "smtp", ex.Message.Length > 300 ? ex.Message[..300] : ex.Message);
         }

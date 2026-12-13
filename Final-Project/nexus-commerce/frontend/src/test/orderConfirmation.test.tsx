@@ -41,6 +41,18 @@ describe('order confirmation page', () => {
     expect(screen.getByRole('link', { name: 'Back to store' })).toHaveAttribute('href', '/products');
   });
 
+  it('shows the amount the card was actually charged when the provider used another currency', async () => {
+    show({ ...order('paymob_card'), chargedAmount: 5062.5, chargedCurrency: 'EGP' });
+    expect(await screen.findByText('Amount charged')).toBeInTheDocument();
+    expect(screen.getByText(/5,062\.50/)).toBeInTheDocument();
+  });
+
+  it('does not repeat the amount when it was charged in the store currency', async () => {
+    show({ ...order('paymob_card'), chargedAmount: 105, chargedCurrency: 'USD' });
+    expect(await screen.findByRole('heading', { name: 'Payment successful' })).toBeInTheDocument();
+    expect(screen.queryByText('Amount charged')).not.toBeInTheDocument();
+  });
+
   it('tells cash-on-delivery buyers what to pay on delivery', async () => {
     show(order('cash_on_delivery'));
     expect(await screen.findByRole('heading', { name: 'Order confirmed' })).toBeInTheDocument();

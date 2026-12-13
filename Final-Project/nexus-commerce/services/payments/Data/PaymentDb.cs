@@ -25,6 +25,7 @@ public sealed class PaymentDb(DbContextOptions<PaymentDb> options) : DbContext(o
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.PaymentMethod).HasMaxLength(30);
             e.Property(x => x.ProviderTransactionId).HasMaxLength(50);
+            e.Property(x => x.DuplicateTransactionId).HasMaxLength(50);
             e.Property(x => x.ChargedCurrency).HasMaxLength(3);
             e.HasIndex(x => x.ProviderOrderId);
             e.HasIndex(x => new { x.Status, x.CreatedAtUtc });

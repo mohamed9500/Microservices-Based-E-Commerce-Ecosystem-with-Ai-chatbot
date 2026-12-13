@@ -7,6 +7,7 @@ import { useAsync } from '../lib/hooks';
 import { useT } from '../lib/i18n';
 import { payText } from '../lib/paymentText';
 import type { Order } from '../lib/types';
+import { useCart } from '../store/cart';
 
 /**
  * "Payment successful" page shown right after checkout (mock / cash on delivery) and after Paymob sends the
@@ -19,6 +20,12 @@ export default function OrderConfirmation() {
   const { t, lang } = useT();
   const p = payText(lang);
   const order = useAsync((signal) => api<Order>(`/api/orders/${id}`, { signal }), [id]);
+
+  // The order is confirmed: the cart service has just emptied the ordered items, so re-read the cart rather than
+  // guessing. A payment that failed or expired leaves the basket untouched.
+  useEffect(() => {
+    if (order.data?.status === 'Confirmed') useCart.getState().refresh().catch(() => undefined);
+  }, [order.data?.status]);
 
   const inFlight = order.data && (order.data.status === 'Pending' || order.data.status === 'AwaitingPayment');
   useEffect(() => {
@@ -62,6 +69,10 @@ export default function OrderConfirmation() {
           <div><dt className="text-slate-500">{p.orderNumber}</dt><dd className="font-semibold">#{shortId(o.id)}</dd></div>
           <div><dt className="text-slate-500">{isCod ? p.amountDue : p.amountPaid}</dt><dd className="font-semibold">{money(o.total, o.currency, lang)}</dd></div>
           <div><dt className="text-slate-500">{p.paymentMethod}</dt><dd className="font-semibold">{method}</dd></div>
+          {/* The provider can charge another currency than the one the store prices in (USD order, EGP charge). */}
+          {o.chargedAmount != null && o.chargedCurrency && o.chargedCurrency !== o.currency && (
+            <div><dt className="text-slate-500">{p.charged}</dt><dd className="font-semibold">{money(o.chargedAmount, o.chargedCurrency, lang)}</dd></div>
+          )}
         </dl>
       </section>
 

@@ -9,7 +9,8 @@ using Nexus.Payments.Providers;
 
 namespace Nexus.Payments.Messaging;
 
-public sealed class PaymentHandlers(PaymentDb db, IPaymentProvider provider, IOptions<PaymobOptions> paymob, ILogger<PaymentHandlers> logger)
+public sealed class PaymentHandlers(PaymentDb db, PaymentPolicy policy, IPaymentProvider provider, IOptions<PaymobOptions> paymob,
+    ILogger<PaymentHandlers> logger)
 {
     /// <summary>Provider name stored on cash-on-delivery payments.</summary>
     public const string CashOnDeliveryProvider = "cod";
@@ -51,6 +52,23 @@ public sealed class PaymentHandlers(PaymentDb db, IPaymentProvider provider, IOp
             return;
         }
 
+        // Simulated methods must never confirm an order on a live store: refuse them here, whatever the client asked
+        // for, and fail the payment so the order is cancelled and its stock released.
+        if (policy.Refuse(e.PaymentMethod) is { } refusal)
+        {
+            var refused = new Payment
+            {
+                OrderId = e.OrderId, UserId = e.UserId, Amount = e.Total, Currency = e.Currency,
+                Provider = provider.Name, IsMock = true, PaymentMethod = e.PaymentMethod,
+                Status = PaymentStatus.Failed, FailureReason = refusal
+            };
+            db.Payments.Add(refused);
+            db.EnqueueEvent(new PaymentFailed(e.OrderId, refusal));
+            logger.LogWarning("Refused simulated payment method {Method} for order {OrderId}: demo payments are switched off.",
+                e.PaymentMethod, e.OrderId);
+            return;
+        }
+
         var payment = new Payment
         {
             OrderId = e.OrderId, UserId = e.UserId, Amount = e.Total, Currency = e.Currency,
@@ -63,7 +81,7 @@ public sealed class PaymentHandlers(PaymentDb db, IPaymentProvider provider, IOp
         {
             payment.Status = PaymentStatus.Authorized;
             payment.ProviderReference = result.Reference;
-            db.EnqueueEvent(new PaymentAuthorized(e.OrderId, payment.Id, e.Total, e.Currency, provider.Name));
+            db.EnqueueEvent(new PaymentAuthorized(e.OrderId, payment.Id, e.Total, e.Currency, provider.Name, e.Total, e.Currency));
         }
         else
         {

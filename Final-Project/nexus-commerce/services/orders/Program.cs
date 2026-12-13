@@ -22,7 +22,7 @@ builder.Services.AddMessaging<OrderDb>(builder.Configuration, "orders.q", r => r
 var app = builder.Build();
 app.UseNexusDefaults();
 app.MapOrderEndpoints();
-await app.InitializeDatabaseAsync<OrderDb>();
+await app.InitializeDatabaseAsync<OrderDb>(OrderSchemaUpgrade.ApplyAsync);
 app.Run();
 
 namespace Nexus.Orders

@@ -31,8 +31,11 @@ public sealed class PaymobOptions
     public string NotificationUrl { get; set; } = "";
     /// <summary>Storefront base URL; the return endpoint redirects the customer to {FrontendUrl}/orders/{id}.</summary>
     public string FrontendUrl { get; set; } = "http://localhost:3000";
-    /// <summary>Unpaid card orders are cancelled (and their stock released) after this many minutes.</summary>
-    public int ExpireAfterMinutes { get; set; } = 30;
+    /// <summary>
+    /// Unpaid card orders are cancelled (and their stock released) after this many minutes. It has to cover the time
+    /// the customer spends on Paymob's page, so the default is an hour, not half of it.
+    /// </summary>
+    public int ExpireAfterMinutes { get; set; } = 60;
 
     public long[] ParsedIntegrationIds => IntegrationIds
         .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
@@ -168,6 +171,14 @@ public static class PaymobCallbacks
 
     /// <summary>Concatenated string for the processed callback, where "obj" is the transaction object.</summary>
     public static string ConcatFromObject(JsonElement obj) => string.Concat(Fields.Select(f => Lookup(obj, f)));
+
+    /// <summary>
+    /// The signature fields that are absent from a redirect. Paymob always signs all of them, so a missing one is
+    /// why a real payment can look like a forged callback; logging the names (never the values) tells the operator
+    /// what the provider actually sent.
+    /// </summary>
+    public static IReadOnlyList<string> MissingFields(Func<string, string?> query) =>
+        Fields.Where(f => string.IsNullOrEmpty(f == "order.id" ? (query("order") ?? query("order_id")) : query(f))).ToList();
 
     /// <summary>Concatenated string for the redirect: the same fields as flat query parameters ("order" for order.id).</summary>
     public static string ConcatFromQuery(Func<string, string?> query) => string.Concat(Fields.Select(f => f switch

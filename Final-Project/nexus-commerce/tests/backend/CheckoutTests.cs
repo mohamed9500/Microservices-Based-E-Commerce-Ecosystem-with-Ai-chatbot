@@ -109,7 +109,7 @@ public class PaymobCheckoutFlowTests
         var db = NewDb();
         var opts = Options.Create(o ?? Configured);
         var fake = new FakePaymob();
-        return (db, new PaymentHandlers(db, new MockPaymentProvider(), opts, NullLogger<PaymentHandlers>.Instance),
+        return (db, new PaymentHandlers(db, PaymentPolicy.AllowAll, new MockPaymentProvider(), opts, NullLogger<PaymentHandlers>.Instance),
             new PaymobCheckoutService(db, fake, opts, NullLogger<PaymobCheckoutService>.Instance), fake);
     }
 
@@ -219,7 +219,8 @@ public class PaymobCheckoutFlowTests
         p.CreatedAtUtc = DateTime.UtcNow.AddHours(-2);
         await db.SaveChangesAsync();
         Assert.Equal(1, await checkout.ExpireUnpaidAsync(default));
-        Assert.Equal(PaymentStatus.Failed, p.Status);
+        Assert.Equal(PaymentStatus.Expired, p.Status);
+        Assert.Contains("Not paid within", p.FailureReason);
         Assert.Equal("payment.failed.v1", (await db.OutboxMessages.SingleAsync()).RoutingKey);
     }
 }
@@ -235,6 +236,7 @@ public class PaymentsApiCheckoutTests : IClassFixture<PaymentsApiCheckoutTests.F
             builder.UseSetting("Payments:Paymob:PublicKey", "egy_pk_test_fake");
             builder.UseSetting("Payments:Paymob:HmacSecret", "fake-hmac");
             builder.UseSetting("Payments:Paymob:IntegrationIds", "123");
+            builder.UseSetting("Payments:Paymob:ExchangeRate", "50"); // the store prices in USD, Paymob charges EGP
             builder.UseSetting("Payments:Paymob:FrontendUrl", "http://shop.test");
         }
     }

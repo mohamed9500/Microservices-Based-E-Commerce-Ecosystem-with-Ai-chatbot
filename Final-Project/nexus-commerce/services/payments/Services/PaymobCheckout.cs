@@ -14,7 +14,7 @@ public sealed record StartCheckoutRequest(string? FullName, string? Phone, strin
 
 public sealed record CheckoutStarted(string CheckoutUrl);
 
-public enum CallbackOutcome { Ignored, Paid, Declined, PaidAfterCancel }
+public enum CallbackOutcome { Ignored, Paid, Declined, PaidAfterCancel, DuplicatePayment }
 
 public sealed record CallbackResult(CallbackOutcome Outcome, Guid? OrderId);
 
@@ -90,12 +90,14 @@ public sealed class PaymobCheckoutService(PaymentDb db, IPaymobClient paymob, IO
             p.ProviderTransactionId = t.TransactionId;
             p.FailureReason = null;
             p.UpdatedAtUtc = DateTime.UtcNow;
-            db.EnqueueEvent(new PaymentAuthorized(p.OrderId, p.Id, p.Amount, p.Currency, "paymob"));
+            db.EnqueueEvent(new PaymentAuthorized(p.OrderId, p.Id, p.Amount, p.Currency, "paymob",
+                p.ChargedAmountCents is { } cents ? cents / 100m : null, p.ChargedCurrency));
             await db.SaveChangesAsync(ct);
-            logger.LogInformation("Paymob payment received for order {OrderId} (transaction {TransactionId})", p.OrderId, t.TransactionId);
+            logger.LogInformation("Paymob payment received for order {OrderId} (transaction {TransactionId}, charged {Cents} {Currency})",
+                p.OrderId, t.TransactionId, p.ChargedAmountCents, p.ChargedCurrency);
             return new CallbackResult(CallbackOutcome.Paid, p.OrderId);
         }
-        if (paid && p.Status is PaymentStatus.Voided or PaymentStatus.Failed)
+        if (paid && p.Status is PaymentStatus.Voided or PaymentStatus.Failed or PaymentStatus.Expired)
         {
             // Paid after the order was cancelled or expired: the money must go back to the customer.
             p.Status = PaymentStatus.RefundRequired;
@@ -106,7 +108,20 @@ public sealed class PaymobCheckoutService(PaymentDb db, IPaymobClient paymob, IO
             logger.LogWarning("Order {OrderId} was paid on Paymob after it was cancelled; refund transaction {TransactionId}.", p.OrderId, t.TransactionId);
             return new CallbackResult(CallbackOutcome.PaidAfterCancel, p.OrderId);
         }
-        if (paid) return new CallbackResult(CallbackOutcome.Paid, p.OrderId); // duplicate callback
+        if (paid && p.Status == PaymentStatus.Authorized && IsDifferentTransaction(t, p))
+        {
+            // A second, different transaction paid an order that was already paid: the customer was charged twice.
+            // Silence here used to mean the money was kept with no record and no refund, so flag it loudly.
+            p.Status = PaymentStatus.RefundRequired;
+            p.DuplicateTransactionId = t.TransactionId;
+            p.FailureReason = $"A second payment ({t.TransactionId}) was received for an already paid order. Refund this transaction from the Paymob dashboard.";
+            p.UpdatedAtUtc = DateTime.UtcNow;
+            await db.SaveChangesAsync(ct);
+            logger.LogError("Order {OrderId} was paid twice on Paymob: first {First}, then {Second}. Refund the second transaction.",
+                p.OrderId, p.ProviderTransactionId, t.TransactionId);
+            return new CallbackResult(CallbackOutcome.DuplicatePayment, p.OrderId);
+        }
+        if (paid) return new CallbackResult(CallbackOutcome.Paid, p.OrderId); // duplicate callback for a payment already applied
 
         if (p.Status == PaymentStatus.AwaitingCustomer)
         {
@@ -125,7 +140,7 @@ public sealed class PaymobCheckoutService(PaymentDb db, IPaymobClient paymob, IO
         var stale = await db.Payments.Where(p => p.Status == PaymentStatus.AwaitingCustomer && p.CreatedAtUtc < cutoff).Take(50).ToListAsync(ct);
         foreach (var p in stale)
         {
-            p.Status = PaymentStatus.Failed;
+            p.Status = PaymentStatus.Expired;
             p.FailureReason = $"Not paid within {(int)_o.PayWindow.TotalMinutes} minutes.";
             p.UpdatedAtUtc = DateTime.UtcNow;
             db.EnqueueEvent(new PaymentFailed(p.OrderId, p.FailureReason));
@@ -133,6 +148,13 @@ public sealed class PaymobCheckoutService(PaymentDb db, IPaymobClient paymob, IO
         if (stale.Count > 0) await db.SaveChangesAsync(ct);
         return stale.Count;
     }
+
+    /// <summary>The order a callback belongs to, so a failed browser return can still land on the customer's order.</summary>
+    public async Task<Guid?> FindOrderIdAsync(PaymobTransaction t, CancellationToken ct) => (await FindAsync(t, ct))?.OrderId;
+
+    private static bool IsDifferentTransaction(PaymobTransaction t, Payment p) =>
+        !string.IsNullOrEmpty(t.TransactionId) && !string.IsNullOrEmpty(p.ProviderTransactionId) &&
+        !string.Equals(t.TransactionId, p.ProviderTransactionId, StringComparison.Ordinal);
 
     private async Task<Payment?> FindAsync(PaymobTransaction t, CancellationToken ct)
     {
@@ -147,12 +169,16 @@ public sealed class PaymobCheckoutService(PaymentDb db, IPaymobClient paymob, IO
     }
 }
 
-/// <summary>Runs the expiry sweep every minute.</summary>
+/// <summary>
+/// Runs the expiry sweep every minute. It runs whether or not Paymob is configured: a store whose Paymob keys were
+/// removed after orders were already waiting for a card payment must still release that stock.
+/// </summary>
 public sealed class PaymobExpiryService(IServiceScopeFactory scopes, IOptions<PaymobOptions> options, ILogger<PaymobExpiryService> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (!options.Value.Enabled) return;
+        if (!options.Value.Enabled)
+            logger.LogInformation("Paymob is not configured; the unpaid-order sweep still runs for any payment already waiting for a card.");
         using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1));
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {

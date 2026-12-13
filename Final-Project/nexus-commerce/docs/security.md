@@ -5,7 +5,12 @@
 - Passwords hashed with ASP.NET Core `PasswordHasher<T>` (PBKDF2); uniform login failure message; password policy (8+ chars, letter + digit).
 - JWT validation (issuer, audience, lifetime, signature, 30 s skew) at gateway and in every service; roles checked server-side; admin endpoints require `Admin`; owner checks return 404 (no existence leak).
 - Secrets only via environment variables (`Jwt__Key`, SA password, AI key, SMTP); `.env` is git-ignored; compose refuses to start without required secrets; services refuse to start with a short JWT key.
-- No card numbers/CVV are collected or stored anywhere; the payment provider is a clearly-labelled mock (`isMock`, notice text in API and UI).
+- No card numbers/CVV are collected or stored anywhere: card payments happen on Paymob's own page, and the store only
+  keeps the transaction id, the charged amount and its currency.
+- Simulated payments (`mock_success`, `mock_decline`) are development-only: they are offered only when
+  `Payments:AllowMock` is on, otherwise the service refuses them and fails the payment (`PaymentPolicy`). Cash on
+  delivery requires a confirmed phone number, an order under `Checkout:CashOnDelivery:MaxTotal`, and can be rejected
+  by the store before it ships.
 - Input validation on every DTO, capped paging, safe image URL rules (relative or https only), 1000-char chat limit, history ≤ 10 items.
 - Rate limiting: gateway global + stricter on `/api/auth`; assistant 20 msgs/min per user/IP.
 - CORS: explicit origin allow-list only. Error responses never include stack traces.

@@ -21,4 +21,6 @@ public static class PaymentMethods
     public static bool IsHosted(string method) => method == PaymobCard;
     /// <summary>Methods paid offline, outside the store (the order is confirmed without an online payment).</summary>
     public static bool IsCashOnDelivery(string? method) => method == CashOnDelivery;
+    /// <summary>Simulated methods that never touch a payment network. Development only: the store must hide them.</summary>
+    public static bool IsMock(string? method) => method is MockSuccess or MockDecline;
 }
