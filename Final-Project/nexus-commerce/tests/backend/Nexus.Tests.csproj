@@ -18,6 +18,7 @@
     <ProjectReference Include="..\..\services\inventory\Nexus.Inventory.csproj" />
     <ProjectReference Include="..\..\services\orders\Nexus.Orders.csproj" />
     <ProjectReference Include="..\..\services\payments\Nexus.Payments.csproj" />
+    <ProjectReference Include="..\..\services\notifications\Nexus.Notifications.csproj" />
     <ProjectReference Include="..\..\services\ai-assistant\Nexus.Assistant.csproj" />
   </ItemGroup>
   <ItemGroup>

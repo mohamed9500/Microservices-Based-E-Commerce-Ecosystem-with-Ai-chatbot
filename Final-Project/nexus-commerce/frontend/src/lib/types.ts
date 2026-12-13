@@ -23,7 +23,11 @@ export interface Order {
 }
 export interface OrderStats { totalOrders: number; revenueOrders: number; revenue: number; averageOrderValue: number; byStatus: Record<string, number>; daily: { date: string; orders: number; revenue: number }[]; topProducts: { productId: string; name: string; quantity: number; revenue: number }[] }
 export interface AdminStock { productId: string; onHand: number; reserved: number; available: number; updatedAtUtc: string }
-export interface Payment { id: string; orderId: string; amount: number; currency: string; provider: string; isMock: boolean; status: string; failureReason?: string; createdAtUtc: string; notice: string }
+export interface Payment {
+  id: string; orderId: string; amount: number; currency: string; provider: string; isMock: boolean; status: string; failureReason?: string | null; createdAtUtc: string; notice: string;
+  paymentMethod?: string | null; canPay?: boolean; chargedAmount?: number | null; chargedCurrency?: string | null; payBeforeUtc?: string | null; testMode?: boolean;
+}
+export interface PaymentMethodsInfo { methods: { id: string; kind: 'card' | 'cod' | 'mock' }[]; paymob: { enabled: boolean; testMode: boolean; currency: string } }
 export interface ProductCardData { id: string; name: string; price: number; currency: string; imageUrl: string; category: string; brand: string; availability: StockStatus; rating?: number | null }
 export interface ChatResponse { conversationId: string | null; reply: string; mode: 'llm' | 'fallback'; provider?: string | null; degraded: boolean; notice?: string | null; products: ProductCardData[] }
 export interface AssistantStatus { mode: 'llm' | 'fallback'; provider?: string | null; message: string }

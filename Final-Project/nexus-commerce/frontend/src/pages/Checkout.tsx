@@ -4,10 +4,13 @@ import { EmptyState, Field, PageTitle, Spinner } from '../components/Ui';
 import { api, ApiError } from '../lib/api';
 import { money } from '../lib/format';
 import { useT } from '../lib/i18n';
-import type { Order } from '../lib/types';
+import { payText } from '../lib/paymentText';
+import type { Order, PaymentMethodsInfo } from '../lib/types';
 import { useAuth } from '../store/auth';
 import { useCart } from '../store/cart';
 import { toast } from '../store/toast';
+
+type PayMethod = 'mock_success' | 'mock_decline' | 'paymob_card' | 'cash_on_delivery';
 
 const FEE = 5, FREE_OVER = 100; // display only: the Order service computes the authoritative shipping fee
 
@@ -17,12 +20,24 @@ export default function Checkout() {
   const user = useAuth((s) => s.user);
   const { cart, refresh } = useCart();
   const [form, setForm] = useState({ fullName: user?.fullName ?? '', line1: user?.addressLine ?? '', city: user?.city ?? '', postalCode: user?.postalCode ?? '', country: user?.country ?? '', phone: user?.phone ?? '' });
-  const [method, setMethod] = useState<'mock_success' | 'mock_decline'>('mock_success');
+  const [method, setMethod] = useState<PayMethod>('mock_success');
+  const [cardInfo, setCardInfo] = useState<PaymentMethodsInfo['paymob'] | null>(null);
+  const [codEnabled, setCodEnabled] = useState(false);
+  const p = payText(lang);
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [idempotencyKey] = useState(() => crypto.randomUUID());
 
   useEffect(() => { refresh().catch(() => undefined); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
+  // Offer card payment only when the store has Paymob configured (default to it when it is), and cash on delivery when the store offers it.
+  useEffect(() => {
+    api<PaymentMethodsInfo>('/api/payments/methods')
+      .then((info) => {
+        setCodEnabled(info.methods?.some((m) => m.id === 'cash_on_delivery') ?? false);
+        if (info.paymob?.enabled) { setCardInfo(info.paymob); setMethod('paymob_card'); }
+      })
+      .catch(() => undefined);
+  }, []);
 
   if (!cart) return <Spinner />;
   if (cart.items.length === 0) return <div className="container-page py-10"><EmptyState title={t('cart.empty')} action={<Link to="/products" className="btn-primary">{t('cart.continue')}</Link>} /></div>;
@@ -40,7 +55,9 @@ export default function Checkout() {
       });
       useCart.getState().reset();
       toast.success('Order placed. Confirming...');
-      navigate(`/orders/${order.id}`, { replace: true });
+      // For card payments the order page opens Paymob's payment page as soon as the items are reserved.
+      // Every other method goes to the confirmation page, which waits for the order to be confirmed.
+      navigate(method === 'paymob_card' ? `/orders/${order.id}?pay=1` : `/order-confirmation/${order.id}`, { replace: true });
     } catch (err) {
       if (err instanceof ApiError) {
         const fe: Record<string, string> = {};
@@ -71,8 +88,29 @@ export default function Checkout() {
             </div>
           </section>
           <fieldset className="card space-y-3 p-5">
-            <legend className="px-1 text-lg font-semibold">{t('checkout.payment')}</legend>
-            <p role="note" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">{t('checkout.mockNotice')}</p>
+            <legend className="px-1 text-lg font-semibold">{cardInfo || codEnabled ? p.title : t('checkout.payment')}</legend>
+            {cardInfo && (
+              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-3 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
+                <input type="radio" name="pm" className="mt-1" checked={method === 'paymob_card'} onChange={() => setMethod('paymob_card')} />
+                <span>
+                  <span className="block font-medium">💳 {p.card}</span>
+                  <span className="block text-sm text-slate-500">{p.cardHint}</span>
+                  {cardInfo.testMode && <span className="mt-1 block rounded bg-amber-50 px-2 py-1 text-xs text-amber-900">{p.testMode}</span>}
+                </span>
+              </label>
+            )}
+            {codEnabled && (
+              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-3 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
+                <input type="radio" name="pm" className="mt-1" checked={method === 'cash_on_delivery'} onChange={() => setMethod('cash_on_delivery')} />
+                <span>
+                  <span className="block font-medium">💵 {p.cod}</span>
+                  <span className="block text-sm text-slate-500">{p.codHint}</span>
+                </span>
+              </label>
+            )}
+            {cardInfo || codEnabled
+              ? <p className="pt-1 text-sm font-medium text-slate-500">{p.mockTitle}</p>
+              : <p role="note" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">{t('checkout.mockNotice')}</p>}
             {(['mock_success', 'mock_decline'] as const).map((m) => (
               <label key={m} className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 p-3 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50">
                 <input type="radio" name="pm" checked={method === m} onChange={() => setMethod(m)} />
@@ -88,7 +126,7 @@ export default function Checkout() {
           <div className="flex justify-between text-sm"><span>{t('cart.subtotal')}</span><span>{money(cart.subtotal, cart.currency, lang)}</span></div>
           <div className="flex justify-between text-sm"><span>{t('checkout.shippingFee')}</span><span>{shipping === 0 ? t('checkout.free') : money(shipping, cart.currency, lang)}</span></div>
           <div className="flex justify-between border-t border-slate-200 pt-3 text-lg font-bold"><span>{t('checkout.total')}</span><span>{money(cart.subtotal + shipping, cart.currency, lang)}</span></div>
-          <button className="btn-primary w-full" disabled={busy}>{busy ? t('common.loading') : t('checkout.place')}</button>
+          <button className="btn-primary w-full" disabled={busy}>{busy ? t('common.loading') : method === 'paymob_card' ? p.placeAndPay : t('checkout.place')}</button>
         </aside>
       </div>
     </form>

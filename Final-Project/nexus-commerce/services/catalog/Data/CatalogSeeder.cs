@@ -26,7 +26,7 @@ public static class CatalogSeeder
         var categories = seed.Categories.ToDictionary(c => c.Slug, c => new Category
         {
             Id = SeedIds.Category(c.N), Name = c.Name, Slug = c.Slug, Description = c.Description,
-            ImageUrl = $"/images/categories/{c.Slug}.svg", SortOrder = c.N
+            ImageUrl = $"/images/categories/{c.Slug}.png", SortOrder = c.N
         });
         db.Categories.AddRange(categories.Values);
 
@@ -38,8 +38,8 @@ public static class CatalogSeeder
             {
                 Id = SeedIds.Product(p.N), Sku = p.Sku, Name = p.Name, Slug = CatalogMapping.Slugify(p.Name),
                 Description = p.Description, Price = p.Price, Currency = "USD", CategoryId = cat.Id, Brand = p.Brand,
-                ImageUrl = $"/images/products/p{n}.svg",
-                GalleryJson = JsonSerializer.Serialize(new[] { $"/images/products/p{n}.svg", $"/images/products/p{n}-b.svg", $"/images/products/p{n}-c.svg" }),
+                ImageUrl = $"/images/products/p{n}.png",
+                GalleryJson = JsonSerializer.Serialize(new[] { $"/images/products/p{n}.png", $"/images/products/p{n}-b.svg", $"/images/products/p{n}-c.svg" }),
                 SpecsJson = JsonSerializer.Serialize(p.Specs), IsActive = true, IsFeatured = p.Featured,
                 CreatedAtUtc = DateTime.UtcNow.AddMinutes(-p.N), UpdatedAtUtc = DateTime.UtcNow
             });
