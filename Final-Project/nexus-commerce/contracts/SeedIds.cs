@@ -12,5 +12,9 @@ public static class PaymentMethods
 {
     public const string MockSuccess = "mock_success";
     public const string MockDecline = "mock_decline";
-    public static readonly string[] All = [MockSuccess, MockDecline];
+    /// <summary>Real card payment on Paymob's hosted checkout page (test mode or live, depending on the keys).</summary>
+    public const string PaymobCard = "paymob_card";
+    public static readonly string[] All = [MockSuccess, MockDecline, PaymobCard];
+    /// <summary>Methods where the customer pays on the provider's own page (the payment completes later, via callback).</summary>
+    public static bool IsHosted(string method) => method == PaymobCard;
 }

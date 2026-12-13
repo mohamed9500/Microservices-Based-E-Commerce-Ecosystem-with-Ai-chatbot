@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Nexus.BuildingBlocks.Messaging;
+using Nexus.Contracts;
 using Nexus.Contracts.Events;
 using Nexus.Payments.Data;
 using Nexus.Payments.Domain;
@@ -7,15 +9,35 @@ using Nexus.Payments.Providers;
 
 namespace Nexus.Payments.Messaging;
 
-public sealed class PaymentHandlers(PaymentDb db, IPaymentProvider provider)
+public sealed class PaymentHandlers(PaymentDb db, IPaymentProvider provider, IOptions<PaymobOptions> paymob, ILogger<PaymentHandlers> logger)
 {
     public async Task OnInventoryReservedAsync(InventoryReserved e, CancellationToken ct)
     {
         if (await db.Payments.AnyAsync(p => p.OrderId == e.OrderId, ct)) return; // already handled
+
+        if (PaymentMethods.IsHosted(e.PaymentMethod))
+        {
+            // Card payment on Paymob's page: wait for the customer. Nothing is published until Paymob reports the result.
+            var hosted = new Payment
+            {
+                OrderId = e.OrderId, UserId = e.UserId, Amount = e.Total, Currency = e.Currency,
+                Provider = "paymob", IsMock = false, PaymentMethod = e.PaymentMethod
+            };
+            db.Payments.Add(hosted);
+            if (paymob.Value.Enabled) hosted.Status = PaymentStatus.AwaitingCustomer;
+            else
+            {
+                hosted.Status = PaymentStatus.Failed;
+                hosted.FailureReason = "Card payments are not configured on this store.";
+                db.EnqueueEvent(new PaymentFailed(e.OrderId, hosted.FailureReason));
+            }
+            return;
+        }
+
         var payment = new Payment
         {
             OrderId = e.OrderId, UserId = e.UserId, Amount = e.Total, Currency = e.Currency,
-            Provider = provider.Name, IsMock = provider.IsMock
+            Provider = provider.Name, IsMock = provider.IsMock, PaymentMethod = e.PaymentMethod
         };
         var result = await provider.AuthorizeAsync(new PaymentRequest(e.OrderId, e.Total, e.Currency, e.PaymentMethod), ct);
         payment.UpdatedAtUtc = DateTime.UtcNow;
@@ -34,13 +56,30 @@ public sealed class PaymentHandlers(PaymentDb db, IPaymentProvider provider)
         }
     }
 
-    /// <summary>Order cancelled after authorisation: void the authorisation (no capture ever happened).</summary>
+    /// <summary>Order cancelled: void a mock authorisation, close an unpaid card checkout, flag a paid card order for refund.</summary>
     public async Task OnOrderCancelledAsync(OrderCancelled e, CancellationToken ct)
     {
         var payment = await db.Payments.FirstOrDefaultAsync(p => p.OrderId == e.OrderId, ct);
-        if (payment is not { Status: PaymentStatus.Authorized }) return;
-        if (payment.ProviderReference != null) await provider.VoidAsync(payment.ProviderReference, ct);
-        payment.Status = PaymentStatus.Voided;
+        if (payment == null) return;
+        switch (payment.Status)
+        {
+            case PaymentStatus.AwaitingCustomer:
+                payment.Status = PaymentStatus.Voided;
+                payment.FailureReason = "Order cancelled before payment.";
+                break;
+            case PaymentStatus.Authorized when payment.Provider == "paymob":
+                // Paymob card payments are captured immediately; the refund is done from the Paymob dashboard.
+                payment.Status = PaymentStatus.RefundRequired;
+                payment.FailureReason = "Order cancelled after payment. Refund this transaction from the Paymob dashboard.";
+                logger.LogWarning("Order {OrderId} was cancelled after a Paymob payment; refund transaction {TransactionId}.", e.OrderId, payment.ProviderTransactionId);
+                break;
+            case PaymentStatus.Authorized:
+                if (payment.ProviderReference != null) await provider.VoidAsync(payment.ProviderReference, ct);
+                payment.Status = PaymentStatus.Voided;
+                break;
+            default:
+                return;
+        }
         payment.UpdatedAtUtc = DateTime.UtcNow;
     }
 }

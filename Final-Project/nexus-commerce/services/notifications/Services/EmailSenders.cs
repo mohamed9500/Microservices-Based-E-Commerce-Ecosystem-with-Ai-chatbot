@@ -33,7 +33,9 @@ public sealed class SmtpEmailSender(IConfiguration config, ILogger<SmtpEmailSend
                 EnableSsl = s.GetValue("EnableSsl", true),
                 Credentials = string.IsNullOrEmpty(s["User"]) ? null : new NetworkCredential(s["User"], s["Password"])
             };
-            using var mail = new MailMessage(config["Email:From"] ?? "no-reply@localhost", m.To, m.Subject, m.Body);
+            // Gmail (and most providers) only accept mail "from" the signed-in account, so fall back to the SMTP user.
+            var from = new[] { config["Email:From"], s["User"], "no-reply@localhost" }.First(x => !string.IsNullOrWhiteSpace(x))!;
+            using var mail = new MailMessage(from, m.To, m.Subject, m.Body) { BodyEncoding = System.Text.Encoding.UTF8, SubjectEncoding = System.Text.Encoding.UTF8 };
             await client.SendMailAsync(mail, ct);
             return new EmailResult("Sent", "smtp", null);
         }

@@ -44,7 +44,11 @@ public sealed class OrderSagaHandlers(OrderDb db, ILogger<OrderSagaHandlers> log
         }
         Move(order, OrderStatus.Confirmed);
         db.EnqueueEvent(new OrderConfirmed(order.Id, order.UserId, order.UserEmail, order.Total, order.Currency,
-            order.Items.Select(i => new OrderLine(i.ProductId, i.Sku, i.Name, i.Quantity, i.UnitPrice)).ToList()));
+            order.Items.Select(i => new OrderLine(i.ProductId, i.Sku, i.Name, i.Quantity, i.UnitPrice)).ToList(),
+            CustomerName: string.IsNullOrWhiteSpace(order.ShipName) ? order.CustomerName : order.ShipName,
+            ShippingAddress: string.Join(", ", new[] { order.ShipLine1, order.ShipCity, order.ShipPostalCode, order.ShipCountry }
+                .Where(x => !string.IsNullOrWhiteSpace(x))),
+            Phone: order.ShipPhone, PaymentMethod: order.PaymentMethod, Subtotal: order.Subtotal, ShippingFee: order.ShippingFee));
     }
 
     public async Task OnPaymentFailedAsync(PaymentFailed e, CancellationToken ct)

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Nexus.BuildingBlocks.Messaging;
 using Nexus.Contracts.Events;
@@ -7,8 +8,14 @@ using Nexus.Notifications.Services;
 
 namespace Nexus.Notifications.Messaging;
 
-public sealed class NotificationHandlers(NotificationDb db, IEmailSender sender)
+public sealed class NotificationHandlers(NotificationDb db, IEmailSender sender, IConfiguration config, ILogger<NotificationHandlers> logger)
 {
+    /// <summary>Notification rows for the store owner use this user id, so they never show up in a customer's list.</summary>
+    public static readonly Guid StoreOwnerUserId = Guid.Empty;
+
+    private static string Money(decimal v, string currency) => $"{v.ToString("0.00", CultureInfo.InvariantCulture)} {currency}";
+    private static string ShortRef(Guid id) => id.ToString("N")[..8].ToUpperInvariant();
+
     public static string BuildConfirmationBody(OrderConfirmed e)
     {
         var sb = new StringBuilder();
@@ -19,8 +26,52 @@ public sealed class NotificationHandlers(NotificationDb db, IEmailSender sender)
         return sb.ToString();
     }
 
-    public async Task OnOrderConfirmedAsync(OrderConfirmed e, CancellationToken ct) =>
+    public static string PaymentLabel(string? method) => method switch
+    {
+        "paymob_card" => "Card (Paymob)",
+        "mock_success" or "mock_decline" => "Mock payment (development, no real money)",
+        null or "" => "-",
+        _ => method
+    };
+
+    public static string BuildOwnerSubject(OrderConfirmed e) => $"New order #{ShortRef(e.OrderId)} - {Money(e.Total, e.Currency)}";
+
+    /// <summary>The store owner's alert: who ordered, what, where to ship, and how much was paid.</summary>
+    public static string BuildOwnerBody(OrderConfirmed e)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("A customer just placed and paid for an order on Nexus Commerce.").AppendLine();
+        sb.AppendLine($"Order:     #{ShortRef(e.OrderId)} ({e.OrderId})");
+        sb.AppendLine($"Customer:  {(string.IsNullOrWhiteSpace(e.CustomerName) ? "-" : e.CustomerName)} <{e.UserEmail}>");
+        if (!string.IsNullOrWhiteSpace(e.Phone)) sb.AppendLine($"Phone:     {e.Phone}");
+        if (!string.IsNullOrWhiteSpace(e.ShippingAddress)) sb.AppendLine($"Ship to:   {e.ShippingAddress}");
+        sb.AppendLine($"Payment:   {PaymentLabel(e.PaymentMethod)}");
+        sb.AppendLine($"Time:      {DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)} UTC").AppendLine();
+        sb.AppendLine("Items:");
+        foreach (var i in e.Items)
+            sb.AppendLine($" - {i.Quantity} x {i.Name} ({i.Sku}) @ {Money(i.UnitPrice, e.Currency)} = {Money(i.UnitPrice * i.Quantity, e.Currency)}");
+        sb.AppendLine();
+        if (e.Subtotal is { } sub) sb.AppendLine($"Subtotal:  {Money(sub, e.Currency)}");
+        if (e.ShippingFee is { } fee) sb.AppendLine($"Shipping:  {(fee == 0 ? "Free" : Money(fee, e.Currency))}");
+        sb.AppendLine($"TOTAL:     {Money(e.Total, e.Currency)}");
+        return sb.ToString();
+    }
+
+    /// <summary>Addresses from Email:OrderAlertTo (comma or semicolon separated). Empty = no owner alert.</summary>
+    public IReadOnlyList<string> OwnerRecipients() => (config["Email:OrderAlertTo"] ?? "")
+        .Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        .Where(a => a.Contains('@')).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+    public async Task OnOrderConfirmedAsync(OrderConfirmed e, CancellationToken ct)
+    {
         await SendAsync(e.UserId, e.OrderId, "order-confirmed", e.UserEmail, "Your Nexus Commerce order is confirmed", BuildConfirmationBody(e), ct);
+
+        var owners = OwnerRecipients();
+        if (owners.Count == 0) { logger.LogInformation("Email:OrderAlertTo is not set; no store-owner alert for order {OrderId}.", e.OrderId); return; }
+        var subject = BuildOwnerSubject(e);
+        var body = BuildOwnerBody(e);
+        foreach (var to in owners) await SendAsync(StoreOwnerUserId, e.OrderId, "owner-new-order", to, subject, body, ct);
+    }
 
     public async Task OnOrderCancelledAsync(OrderCancelled e, CancellationToken ct) =>
         await SendAsync(e.UserId, e.OrderId, "order-cancelled", e.UserEmail, "Your Nexus Commerce order was cancelled",
