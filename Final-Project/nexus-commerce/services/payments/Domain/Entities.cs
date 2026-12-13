@@ -5,7 +5,9 @@ namespace Nexus.Payments.Domain;
 /// Authorized: money taken/authorised. Failed: declined, not configured or expired. Voided: cancelled before any charge.
 /// RefundRequired: the customer paid on Paymob but the order was cancelled afterwards; refund it from the Paymob dashboard.
 /// </summary>
-public enum PaymentStatus { Pending, Authorized, Failed, Voided, AwaitingCustomer, RefundRequired }
+public enum PaymentStatus { Pending, Authorized, Failed, Voided, AwaitingCustomer, RefundRequired,
+    /// <summary>Cash on delivery: the order is confirmed, the courier collects the money when it arrives.</summary>
+    CollectOnDelivery }
 
 /// <summary>A payment intent for one order. Contains no card data of any kind.</summary>
 public sealed class Payment
@@ -44,6 +46,7 @@ public static class PaymentMapping
     public static PaymentDto ToDto(this Payment p, bool testMode = false, TimeSpan? payWindow = null) => new(p.Id, p.OrderId, p.Amount, p.Currency,
         p.Provider, p.IsMock, p.Status.ToString(), p.FailureReason, p.CreatedAtUtc,
         p.IsMock ? "MOCK PAYMENT - simulated for development. No real money was charged."
+            : p.Status == PaymentStatus.CollectOnDelivery ? "Cash on delivery: pay the courier in cash when the order arrives. Nothing was charged online."
             : testMode ? "Paymob TEST mode - pay with a Paymob test card. No real money is charged." : "",
         p.PaymentMethod,
         p.Status == PaymentStatus.AwaitingCustomer,

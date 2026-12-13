@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Nexus.BuildingBlocks.Messaging;
+using Nexus.Contracts;
 using Nexus.Contracts.Events;
 using Nexus.Notifications.Data;
 using Nexus.Notifications.Domain;
@@ -23,24 +24,32 @@ public sealed class NotificationHandlers(NotificationDb db, IEmailSender sender,
         sb.AppendLine($"Order reference: {e.OrderId}");
         foreach (var i in e.Items) sb.AppendLine($" - {i.Quantity} x {i.Name} @ {i.UnitPrice:0.00} {e.Currency}");
         sb.AppendLine().AppendLine($"Total: {e.Total:0.00} {e.Currency}");
+        if (IsCashOnDelivery(e))
+            sb.AppendLine().AppendLine($"Payment: cash on delivery. Please have {Money(e.Total, e.Currency)} ready for the courier when your order arrives.");
         return sb.ToString();
     }
 
     public static string PaymentLabel(string? method) => method switch
     {
         "paymob_card" => "Card (Paymob)",
+        PaymentMethods.CashOnDelivery => "Cash on delivery (collect on delivery)",
         "mock_success" or "mock_decline" => "Mock payment (development, no real money)",
         null or "" => "-",
         _ => method
     };
 
-    public static string BuildOwnerSubject(OrderConfirmed e) => $"New order #{ShortRef(e.OrderId)} - {Money(e.Total, e.Currency)}";
+    private static bool IsCashOnDelivery(OrderConfirmed e) => PaymentMethods.IsCashOnDelivery(e.PaymentMethod);
+
+    public static string BuildOwnerSubject(OrderConfirmed e) =>
+        $"New order #{ShortRef(e.OrderId)} - {Money(e.Total, e.Currency)}{(IsCashOnDelivery(e) ? " (cash on delivery)" : "")}";
 
     /// <summary>The store owner's alert: who ordered, what, where to ship, and how much was paid.</summary>
     public static string BuildOwnerBody(OrderConfirmed e)
     {
         var sb = new StringBuilder();
-        sb.AppendLine("A customer just placed and paid for an order on Nexus Commerce.").AppendLine();
+        sb.AppendLine(IsCashOnDelivery(e)
+            ? "A customer just placed a cash-on-delivery order on Nexus Commerce. Nothing was paid online yet."
+            : "A customer just placed and paid for an order on Nexus Commerce.").AppendLine();
         sb.AppendLine($"Order:     #{ShortRef(e.OrderId)} ({e.OrderId})");
         sb.AppendLine($"Customer:  {(string.IsNullOrWhiteSpace(e.CustomerName) ? "-" : e.CustomerName)} <{e.UserEmail}>");
         if (!string.IsNullOrWhiteSpace(e.Phone)) sb.AppendLine($"Phone:     {e.Phone}");
@@ -54,6 +63,7 @@ public sealed class NotificationHandlers(NotificationDb db, IEmailSender sender,
         if (e.Subtotal is { } sub) sb.AppendLine($"Subtotal:  {Money(sub, e.Currency)}");
         if (e.ShippingFee is { } fee) sb.AppendLine($"Shipping:  {(fee == 0 ? "Free" : Money(fee, e.Currency))}");
         sb.AppendLine($"TOTAL:     {Money(e.Total, e.Currency)}");
+        if (IsCashOnDelivery(e)) sb.AppendLine($"COLLECT:   {Money(e.Total, e.Currency)} in cash from the customer on delivery.");
         return sb.ToString();
     }
 
