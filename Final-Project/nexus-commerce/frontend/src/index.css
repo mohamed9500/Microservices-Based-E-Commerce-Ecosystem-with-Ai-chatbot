@@ -1263,162 +1263,206 @@ html[dir="rtl"] .customer-shell .storefront-hero__tablet {
 }
 
 @layer utilities {
+  :root {
+    color-scheme: light;
+    --theme-page: #f3ede2;
+    --theme-card: #fbf7ef;
+    --theme-card-overlay: rgb(251 247 239 / 0.92);
+    --theme-surface-muted: #eee5d7;
+    --theme-surface-raised: #e4dac9;
+    --theme-text: #30271f;
+    --theme-text-strong: #3c332a;
+    --theme-text-secondary: #4d4338;
+    --theme-text-muted: #756a5d;
+    --theme-text-subtle: #8a8074;
+    --theme-text-faint: #807767;
+    --theme-border: #ded3c1;
+    --theme-border-strong: #d2c3ad;
+    --theme-brand: #896626;
+    --theme-brand-hover: #70501d;
+    --theme-brand-deep: #382912;
+    --theme-brand-soft: #f7f0e2;
+    --theme-brand-text: #70501d;
+    --theme-on-brand: #fff;
+  }
+  :root.dark {
+    color-scheme: dark;
+    --theme-page: #11110f;
+    --theme-card: #1a1916;
+    --theme-card-overlay: rgb(23 22 19 / 0.94);
+    --theme-surface-muted: #211f1a;
+    --theme-surface-raised: #302d26;
+    --theme-text: #f1ebdf;
+    --theme-text-strong: #e3dccf;
+    --theme-text-secondary: #c0b7a5;
+    --theme-text-muted: #a69d8e;
+    --theme-text-subtle: #918878;
+    --theme-text-faint: #807767;
+    --theme-border: #39352c;
+    --theme-border-strong: #494439;
+    --theme-brand: #d4af37;
+    --theme-brand-hover: #b18b29;
+    --theme-brand-deep: #0b0b09;
+    --theme-brand-soft: #2a2416;
+    --theme-brand-text: #e3c77a;
+    --theme-on-brand: #17110b;
+  }
   :root:not(.dark) {
     color-scheme: light;
   }
   :root:not(.dark) body {
-    background-color: #f3ede2;
-    color: #30271f;
+    background-color: var(--theme-page);
+    color: var(--theme-text);
   }
   :root:not(.dark) .bg-white:not(.btn) {
-    background-color: #fbf7ef;
+    background-color: var(--theme-card);
   }
   :root:not(.dark) .bg-white\/90 {
-    background-color: rgb(251 247 239 / 0.92);
+    background-color: var(--theme-card-overlay);
   }
   :root:not(.dark) .bg-slate-50 {
-    background-color: #f3ede2;
+    background-color: var(--theme-page);
   }
   :root:not(.dark) .bg-slate-100 {
-    background-color: #eee5d7;
+    background-color: var(--theme-surface-muted);
   }
   :root:not(.dark) .bg-slate-200 {
-    background-color: #e4dac9;
+    background-color: var(--theme-surface-raised);
   }
   :root:not(.dark) .bg-brand-50 {
-    background-color: #f7f0e2;
+    background-color: var(--theme-brand-soft);
   }
   :root:not(.dark) .text-slate-900 {
-    color: #30271f;
+    color: var(--theme-text);
   }
   :root:not(.dark) .text-slate-800 {
-    color: #3c332a;
+    color: var(--theme-text-strong);
   }
   :root:not(.dark) .text-slate-700 {
-    color: #4d4338;
+    color: var(--theme-text-secondary);
   }
   :root:not(.dark) .text-slate-600 {
-    color: #675d51;
+    color: var(--theme-text-muted);
   }
   :root:not(.dark) .text-slate-500 {
-    color: #756a5d;
+    color: var(--theme-text-muted);
   }
   :root:not(.dark) .text-slate-400 {
-    color: #8a8074;
+    color: var(--theme-text-subtle);
   }
   :root:not(.dark) .border-slate-100,
   :root:not(.dark) .border-slate-200 {
-    border-color: #ded3c1;
+    border-color: var(--theme-border);
   }
   :root:not(.dark) .border-slate-300 {
-    border-color: #d2c3ad;
+    border-color: var(--theme-border-strong);
   }
   :root:not(.dark) .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
   :root:not(.dark) .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
-    border-color: #ded3c1;
+    border-color: var(--theme-border);
   }
   :root:not(.dark) .card {
-    border-color: #ded3c1;
-    background-color: #fbf7ef;
+    border-color: var(--theme-border);
+    background-color: var(--theme-card);
   }
   :root:not(.dark) .btn-secondary {
-    border-color: #d2c3ad;
-    background-color: #eee5d7;
-    color: #3c332a;
+    border-color: var(--theme-border-strong);
+    background-color: var(--theme-surface-muted);
+    color: var(--theme-text-strong);
   }
   :root:not(.dark) .btn-secondary:hover {
-    background-color: #e4dac9;
+    background-color: var(--theme-surface-raised);
   }
   :root:not(.dark) .input {
-    border-color: #d2c3ad;
-    background-color: #fbf7ef;
-    color: #30271f;
+    border-color: var(--theme-border-strong);
+    background-color: var(--theme-card);
+    color: var(--theme-text);
   }
   :root:not(.dark) .input::placeholder {
-    color: #756a5d;
+    color: var(--theme-text-muted);
   }
   .dark body {
-    background-color: #11110f;
-    color: #f1ebdf;
+    background-color: var(--theme-page);
+    color: var(--theme-text);
   }
   .dark .bg-white:not(.btn) {
-    background-color: #1a1916;
+    background-color: var(--theme-card);
   }
   .dark .bg-white\/90 {
-    background-color: rgb(23 22 19 / 0.94);
+    background-color: var(--theme-card-overlay);
   }
   .dark .bg-slate-50 {
     background-color: #141310;
   }
   .dark .bg-slate-100 {
-    background-color: #211f1a;
+    background-color: var(--theme-surface-muted);
   }
   .dark .bg-slate-200 {
-    background-color: #302d26;
+    background-color: var(--theme-surface-raised);
   }
   .dark .bg-brand-50 {
-    background-color: #2a2416;
+    background-color: var(--theme-brand-soft);
   }
   .dark .text-slate-900 {
-    color: #f1ebdf;
+    color: var(--theme-text);
   }
   .dark .text-slate-800 {
-    color: #e3dccf;
+    color: var(--theme-text-strong);
   }
   .dark .text-slate-700,
   .dark .text-slate-600 {
-    color: #c0b7a5;
+    color: var(--theme-text-secondary);
   }
   .dark .text-slate-500 {
-    color: #a69d8e;
+    color: var(--theme-text-muted);
   }
   .dark .text-slate-400 {
-    color: #918878;
+    color: var(--theme-text-subtle);
   }
   .dark .text-slate-300 {
-    color: #807767;
+    color: var(--theme-text-faint);
   }
   .dark .text-brand-600,
   .dark .text-brand-700 {
-    color: #e3c77a;
+    color: var(--theme-brand-text);
   }
   .dark .border-slate-100,
   .dark .border-slate-200 {
-    border-color: #39352c;
+    border-color: var(--theme-border);
   }
   .dark .border-slate-300 {
-    border-color: #494439;
+    border-color: var(--theme-border-strong);
   }
   .dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
   .dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
-    border-color: #39352c;
+    border-color: var(--theme-border);
   }
   .dark .btn-secondary {
-    border-color: #4a4334;
-    background-color: #211f1a;
-    color: #e3dccf;
+    border-color: var(--theme-border-strong);
+    background-color: var(--theme-surface-muted);
+    color: var(--theme-text-strong);
   }
   .dark .btn-secondary:hover {
-    background-color: #302d26;
+    background-color: var(--theme-surface-raised);
   }
   .dark .input {
-    border-color: #494439;
+    border-color: var(--theme-border-strong);
     background-color: #151411;
-    color: #f1ebdf;
+    color: var(--theme-text);
   }
   .dark .input::placeholder {
-    color: #a69d8e;
+    color: var(--theme-text-muted);
   }
   .dark .card {
-    border-color: #39352c;
-    background-color: #1a1916;
+    border-color: var(--theme-border);
+    background-color: var(--theme-card);
   }
   .dark .bg-amber-50 {
-    background-color: #2a2416;
+    background-color: var(--theme-brand-soft);
   }
   .dark .text-amber-900,
   .dark .text-amber-800 {
-    color: #e3c77a;
+    color: var(--theme-brand-text);
   }
   .dark .bg-emerald-50,
   .dark .bg-emerald-100 {
@@ -1435,6 +1479,63 @@ html[dir="rtl"] .customer-shell .storefront-hero__tablet {
   .dark .text-red-800 {
     color: #f0b5aa;
   }
+}
+
+:root:not(.dark) .bg-brand-50,
+.dark .bg-brand-50 {
+  background-color: var(--theme-brand-soft);
+}
+
+:root:not(.dark) .bg-brand-600,
+:root:not(.dark) .bg-brand-700,
+.dark .bg-brand-600,
+.dark .bg-brand-700 {
+  background-color: var(--theme-brand);
+  color: var(--theme-on-brand);
+}
+
+:root:not(.dark) .bg-brand-900,
+.dark .bg-brand-900 {
+  background-color: var(--theme-brand-deep);
+}
+
+:root:not(.dark) .text-brand-500 {
+  color: #a88344;
+}
+
+:root:not(.dark) .text-brand-600 {
+  color: var(--theme-brand);
+}
+
+:root:not(.dark) .text-brand-700 {
+  color: var(--theme-brand-text);
+}
+
+:root:not(.dark) .text-brand-900 {
+  color: var(--theme-brand-deep);
+}
+
+:root.dark .text-brand-600,
+:root.dark .text-brand-700,
+:root.dark .text-brand-900 {
+  color: var(--theme-brand-text);
+}
+
+:root:not(.dark) .btn-primary,
+.dark .btn-primary {
+  border-color: var(--theme-brand);
+  background-color: var(--theme-brand);
+  color: var(--theme-on-brand);
+}
+
+:root:not(.dark) .btn-primary:hover,
+.dark .btn-primary:hover {
+  background-color: var(--theme-brand-hover);
+}
+
+:root:not(.dark) .hover\:bg-brand-700:hover,
+.dark .hover\:bg-brand-700:hover {
+  background-color: var(--theme-brand-hover);
 }
 
 .brand-title {
