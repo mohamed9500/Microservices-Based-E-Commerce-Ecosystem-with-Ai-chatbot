@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Nexus.BuildingBlocks.Web;
 
 namespace Nexus.Catalog.Domain;
@@ -39,13 +40,24 @@ public sealed record CategoryUpsertRequest
 
 public static class CatalogMapping
 {
-    public static CategoryDto ToDto(this Category c) => new(c.Id, c.Name, c.Slug, c.Description, c.ImageUrl, c.SortOrder);
+    private static readonly Regex PlaceholderImage = new(
+        @"^/images/(?:products/p\d{2}|categories/[a-z0-9-]+)\.svg$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
-    public static ProductDto ToDto(this Product p) => new(p.Id, p.Sku, p.Name, p.Slug, p.Description, p.Price, p.Currency,
-        p.CategoryId, p.Category?.Name ?? "", p.Category?.Slug ?? "", p.Brand, p.ImageUrl,
-        Parse<List<string>>(p.GalleryJson) ?? [],
-        Parse<Dictionary<string, string>>(p.SpecsJson) ?? new Dictionary<string, string>(),
-        p.IsActive, p.IsFeatured, p.CreatedAtUtc);
+    private static string PhotoAsset(string url) => PlaceholderImage.IsMatch(url) ? url[..^4] + ".png" : url;
+
+    public static CategoryDto ToDto(this Category c) => new(c.Id, c.Name, c.Slug, c.Description,
+        c.ImageUrl is null ? null : PhotoAsset(c.ImageUrl), c.SortOrder);
+
+    public static ProductDto ToDto(this Product p)
+    {
+        var gallery = Parse<List<string>>(p.GalleryJson) ?? [];
+        if (gallery.Count > 0) gallery[0] = PhotoAsset(gallery[0]);
+        return new(p.Id, p.Sku, p.Name, p.Slug, p.Description, p.Price, p.Currency,
+            p.CategoryId, p.Category?.Name ?? "", p.Category?.Slug ?? "", p.Brand, PhotoAsset(p.ImageUrl),
+            gallery, Parse<Dictionary<string, string>>(p.SpecsJson) ?? new Dictionary<string, string>(),
+            p.IsActive, p.IsFeatured, p.CreatedAtUtc);
+    }
 
     private static T? Parse<T>(string json)
     {

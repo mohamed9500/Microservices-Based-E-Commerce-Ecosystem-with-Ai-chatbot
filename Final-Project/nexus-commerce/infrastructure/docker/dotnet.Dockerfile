@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 # Generic build for every .NET service. Build context = repository root.
 #   docker build -f infrastructure/docker/dotnet.Dockerfile --build-arg PROJECT=services/identity/Nexus.Identity.csproj --build-arg ASSEMBLY=Nexus.Identity -t nexus-identity .
 FROM mcr.microsoft.com/dotnet/sdk:8.0-jammy AS build
@@ -9,8 +10,8 @@ COPY contracts/ contracts/
 COPY building-blocks/ building-blocks/
 COPY gateway/ gateway/
 COPY services/ services/
-RUN dotnet restore "$PROJECT"
-RUN dotnet publish "$PROJECT" -c Release -o /app --no-restore /p:UseAppHost=false
+RUN --mount=type=cache,target=/root/.nuget/packages dotnet restore "$PROJECT"
+RUN --mount=type=cache,target=/root/.nuget/packages dotnet publish "$PROJECT" -c Release -o /app --no-restore /p:UseAppHost=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:8.0-jammy AS runtime
 ARG ASSEMBLY

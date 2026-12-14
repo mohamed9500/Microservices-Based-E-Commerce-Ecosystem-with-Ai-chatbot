@@ -22,7 +22,7 @@ public static class OrderEndpoints
             req.Validated();
             req!.Shipping.Validated();
             if (!PaymentMethods.All.Contains(req.PaymentMethod))
-                throw new ValidationFailedException("paymentMethod", $"Unsupported payment method. Allowed (mock only): {string.Join(", ", PaymentMethods.All)}.");
+                throw new ValidationFailedException("paymentMethod", $"Unsupported payment method. Allowed: {string.Join(", ", PaymentMethods.All)}.");
 
             var userId = http.User.GetUserId();
             var key = http.Request.Headers["Idempotency-Key"].FirstOrDefault()?.Trim();
@@ -50,6 +50,14 @@ public static class OrderEndpoints
                 ShipName = s.FullName.Trim(), ShipLine1 = s.Line1.Trim(), ShipCity = s.City.Trim(),
                 ShipPostalCode = s.PostalCode.Trim(), ShipCountry = s.Country.Trim(), ShipPhone = s.Phone.Trim()
             };
+
+            // Cash on delivery ships before any money arrives: check the phone and the order value before reserving stock.
+            if (PaymentMethods.IsCashOnDelivery(req.PaymentMethod))
+            {
+                CashOnDeliveryRules.Validate(order.Total, config.GetValue("Checkout:CashOnDelivery:MaxTotal", 300m), order.ShipPhone, req.PhoneConfirmed);
+                order.CodPhoneConfirmedUtc = DateTime.UtcNow;
+            }
+
             foreach (var i in cart.Items)
                 order.Items.Add(new OrderItem { ProductId = i.ProductId, Sku = i.Sku, Name = i.Name, ImageUrl = i.ImageUrl, UnitPrice = i.UnitPrice, Quantity = i.Quantity });
 
@@ -151,6 +159,42 @@ public static class OrderEndpoints
             return Results.Ok(order.ToDto(true));
         });
 
+        // Reject an order before it ships (the only way to refuse a cash-on-delivery order). The cancellation event
+        // releases the reserved stock and closes the payment, so a paid card order is flagged for refund instead.
+        g.MapPost("/{id:guid}/cancel", async (Guid id, CancelOrderRequest? req, OrderDb db, CancellationToken ct) =>
+        {
+            req.Validated();
+            var order = await db.Orders.Include(o => o.Items).FirstOrDefaultAsync(o => o.Id == id, ct)
+                        ?? throw new NotFoundException("Order not found.");
+            if (!OrderStateMachine.AdminCanCancel(order.Status))
+                throw new ConflictException($"An order that is {order.Status} can no longer be cancelled.");
+            var reason = req!.Reason.Trim();
+            order.Status = OrderStatus.Cancelled;
+            order.FailureReason = reason;
+            order.UpdatedAtUtc = DateTime.UtcNow;
+            db.EnqueueEvent(new OrderCancelled(order.Id, order.UserId, order.UserEmail, reason));
+            await db.SaveChangesAsync(ct);
+            return Results.Ok(order.ToDto(true));
+        });
+
+        // Cash on delivery: the courier brought the money back, so the order stops counting as money still owed.
+        g.MapPost("/{id:guid}/collect", async (Guid id, OrderDb db, CancellationToken ct) =>
+        {
+            var order = await db.Orders.Include(o => o.Items).FirstOrDefaultAsync(o => o.Id == id, ct)
+                        ?? throw new NotFoundException("Order not found.");
+            if (!PaymentMethods.IsCashOnDelivery(order.PaymentMethod))
+                throw new ValidationFailedException("paymentMethod", "Only cash-on-delivery orders are marked as collected; card payments are collected by Paymob.");
+            if (order.Status is not (OrderStatus.Confirmed or OrderStatus.Shipped or OrderStatus.Delivered))
+                throw new ConflictException($"An order that is {order.Status} has no money to collect.");
+            if (order.MoneyCollectedAtUtc == null)
+            {
+                order.MoneyCollectedAtUtc = DateTime.UtcNow;
+                order.UpdatedAtUtc = DateTime.UtcNow;
+                await db.SaveChangesAsync(ct);
+            }
+            return Results.Ok(order.ToDto(true));
+        });
+
         g.MapGet("/stats", async (OrderDb db, int? days, CancellationToken ct) =>
         {
             var span = Math.Clamp(days ?? 30, 1, 365);
@@ -160,8 +204,12 @@ public static class OrderEndpoints
 
             var revenueOrders = await db.Orders.AsNoTracking()
                 .Where(o => o.Status == OrderStatus.Confirmed || o.Status == OrderStatus.Shipped || o.Status == OrderStatus.Delivered)
-                .Select(o => new { o.CreatedAtUtc, o.Total }).ToListAsync(ct);
+                .Select(o => new { o.CreatedAtUtc, o.Total, o.PaymentMethod, o.MoneyCollectedAtUtc }).ToListAsync(ct);
             var totalRevenue = revenueOrders.Sum(o => o.Total);
+            // Card money is collected by Paymob; cash on delivery only once the store says the courier brought it back.
+            var collected = revenueOrders
+                .Where(o => !PaymentMethods.IsCashOnDelivery(o.PaymentMethod) || o.MoneyCollectedAtUtc != null)
+                .Sum(o => o.Total);
             var daily = Enumerable.Range(0, span).Select(i => from.AddDays(i)).Select(d =>
             {
                 var day = revenueOrders.Where(o => o.CreatedAtUtc.Date == d).ToList();
@@ -176,7 +224,8 @@ public static class OrderEndpoints
             var topProducts = top.Select(t => new TopProduct(t.ProductId, t.Name, t.Quantity, t.Revenue)).ToList();
 
             return Results.Ok(new OrderStats(byStatus.Values.Sum(), revenueOrders.Count, totalRevenue,
-                revenueOrders.Count == 0 ? 0 : decimal.Round(totalRevenue / revenueOrders.Count, 2), byStatus, daily, topProducts));
+                revenueOrders.Count == 0 ? 0 : decimal.Round(totalRevenue / revenueOrders.Count, 2), byStatus, daily, topProducts,
+                decimal.Round(collected, 2), decimal.Round(totalRevenue - collected, 2)));
         });
     }
 }

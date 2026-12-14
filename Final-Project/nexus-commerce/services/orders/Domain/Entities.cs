@@ -20,6 +20,14 @@ public sealed class Order
     public string ShipPostalCode { get; set; } = "";
     public string ShipCountry { get; set; } = "";
     public string ShipPhone { get; set; } = "";
+    /// <summary>What the payment provider actually charged, when it differs from <see cref="Currency"/> (e.g. a USD
+    /// order charged in EGP). Null for cash on delivery and for orders paid in the store currency.</summary>
+    public decimal? ChargedAmount { get; set; }
+    public string? ChargedCurrency { get; set; }
+    /// <summary>Cash on delivery: when the customer confirmed the phone number the courier calls.</summary>
+    public DateTime? CodPhoneConfirmedUtc { get; set; }
+    /// <summary>Cash on delivery: when the store marked the money as collected. Null = still owed to the store.</summary>
+    public DateTime? MoneyCollectedAtUtc { get; set; }
     public string? IdempotencyKey { get; set; }
     public string CorrelationId { get; set; } = "";
     public string? FailureReason { get; set; }
@@ -57,6 +65,8 @@ public static class OrderStateMachine
 
     public static bool CanTransition(OrderStatus from, OrderStatus to) => Allowed[from].Contains(to);
     public static bool CustomerCanCancel(OrderStatus s) => s is OrderStatus.Pending or OrderStatus.AwaitingPayment or OrderStatus.Confirmed;
+    /// <summary>The store may reject an order until it ships: that is the only way to refuse a cash-on-delivery order.</summary>
+    public static bool AdminCanCancel(OrderStatus s) => s is OrderStatus.Pending or OrderStatus.AwaitingPayment or OrderStatus.Confirmed;
     public static bool CountsAsRevenue(OrderStatus s) => s is OrderStatus.Confirmed or OrderStatus.Shipped or OrderStatus.Delivered;
 }
 

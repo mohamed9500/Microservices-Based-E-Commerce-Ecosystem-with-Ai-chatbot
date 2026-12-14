@@ -7,9 +7,9 @@
 | Identity | 5101 | nexus_identity | register/login (ASP.NET Core `PasswordHasher`), JWT, roles Admin/Customer, profile, admin user management | – | – |
 | Catalog | 5102 | nexus_catalog | products, categories, images, specs, search/filter/sort/paging, admin CRUD (soft delete), Redis-cached categories | – | – |
 | Inventory | 5103 | nexus_inventory | stock, reservations, adjustment history, oversell protection (row-version concurrency) | InventoryReserved, InventoryReservationFailed | OrderCreated, OrderConfirmed, OrderCancelled |
-| Cart | 5104 | nexus_cart | per-customer cart, server-side price/stock validation against Catalog/Inventory | – | OrderCreated (clears cart) |
+| Cart | 5104 | nexus_cart | per-customer cart, server-side price/stock validation against Catalog/Inventory | – | OrderConfirmed (clears the ordered items; a failed payment keeps the cart) |
 | Orders | 5105 | nexus_orders | orders, item snapshots, lifecycle, idempotent creation, saga state, sales stats | OrderCreated, OrderConfirmed, OrderCancelled | InventoryReserved, InventoryReservationFailed, PaymentAuthorized, PaymentFailed |
-| Payments | 5106 | nexus_payments | payment intent per order via `IPaymentProvider`; **mock provider only** | PaymentAuthorized, PaymentFailed | InventoryReserved, OrderCancelled |
+| Payments | 5106 | nexus_payments | payment intent per order: Paymob hosted card checkout, cash on delivery, and the mock provider in development only (`Payments:AllowMock`) | PaymentAuthorized, PaymentFailed | InventoryReserved, OrderCancelled |
 | Notifications | 5107 | nexus_notifications | order emails via `IEmailSender` (log provider by default, SMTP optional) | – | OrderConfirmed, OrderCancelled |
 | Reviews | 5108 | nexus_reviews | ratings/reviews, one per customer per product, purchase verification via Orders, moderation | – | – |
 | AI Assistant | 5109 | nexus_assistant | chat API, conversations (signed-in users), read-only tools, LLM clients, rule-based fallback | – | – |
