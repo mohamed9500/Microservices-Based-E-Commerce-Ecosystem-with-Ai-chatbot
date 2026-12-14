@@ -5,7 +5,7 @@ import { money, shortDate, shortId } from '../lib/format';
 import { useAsync, useDebounced } from '../lib/hooks';
 import type { Order, Paged } from '../lib/types';
 import { toast } from '../store/toast';
-import { Modal, Table } from './shared';
+import { ConfirmDialog, Modal, Table } from './shared';
 
 const STATUSES = ['', 'Pending', 'AwaitingPayment', 'Confirmed', 'Shipped', 'Delivered', 'Cancelled'];
 const CAN_CANCEL = ['Pending', 'AwaitingPayment', 'Confirmed'];
@@ -17,6 +17,7 @@ export default function OrdersAdmin() {
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState<Order | null>(null);
   const [reason, setReason] = useState('');
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const list = useAsync((signal) => api<Paged<Order>>(`/api/admin/orders${qs({ status, q: dq, page, pageSize: 15 })}`, { signal }), [status, dq, page]);
 
   const move = async (o: Order, to: 'Shipped' | 'Delivered') => {
@@ -44,7 +45,7 @@ export default function OrdersAdmin() {
   return (
     <>
       <PageTitle>Orders</PageTitle>
-      <div className="mb-4 flex flex-wrap gap-3">
+      <div className="admin-toolbar">
         <input className="input max-w-xs" placeholder="Search customer or email" aria-label="Search orders" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
         <select className="input max-w-[12rem]" aria-label="Status filter" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>{STATUSES.map((s) => <option key={s} value={s}>{s || 'All statuses'}</option>)}</select>
       </div>
@@ -84,12 +85,25 @@ export default function OrdersAdmin() {
                 <p className="mb-2 text-xs text-slate-500">The stock is released and the customer is emailed the reason. A card payment that already went through is flagged for refund.</p>
                 <div className="flex gap-2">
                   <input id="cancel-reason" className="input flex-1" placeholder="Reason (sent to the customer)" value={reason} onChange={(e) => setReason(e.target.value)} />
-                  <button className="btn-danger" onClick={() => reject(open)}>Cancel order</button>
+                  <button className="btn-danger" onClick={() => setConfirmCancel(true)}>Cancel order</button>
                 </div>
               </div>
             )}
           </div>
         </Modal>
+      )}
+      {confirmCancel && open && (
+        <ConfirmDialog
+          title={"Cancel order #" + shortId(open.id) + "?"}
+          description="The order will be cancelled, stock will be released, and the customer will receive the reason entered above."
+          confirmLabel="Confirm cancellation"
+          onCancel={() => setConfirmCancel(false)}
+          onConfirm={() => {
+            const order = open;
+            setConfirmCancel(false);
+            void reject(order);
+          }}
+        />
       )}
     </>
   );

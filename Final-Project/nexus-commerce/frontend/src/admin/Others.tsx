@@ -6,7 +6,7 @@ import { useAsync, useDebounced } from '../lib/hooks';
 import type { OrderStats, Paged, Review, ServiceHealth, User } from '../lib/types';
 import { useAuth } from '../store/auth';
 import { toast } from '../store/toast';
-import { BarChart, Stat, Table } from './shared';
+import { BarChart, ConfirmDialog, Stat, Table } from './shared';
 
 export function CustomersAdmin() {
   const me = useAuth((s) => s.user);
@@ -18,14 +18,14 @@ export function CustomersAdmin() {
   };
   return (
     <>
-      <PageTitle>Customers</PageTitle>
-      <input className="input mb-4 max-w-xs" placeholder="Search name or email" aria-label="Search customers" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
+      <PageTitle>Customers &amp; users</PageTitle>
+      <div className="admin-toolbar"><input className="input max-w-xs" placeholder="Search name or email" aria-label="Search customers" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} /></div>
       {list.loading ? <Spinner /> : list.error ? <ErrorState message={list.error} onRetry={list.reload} /> : (
         <>
           <Table head={['Name', 'Email', 'Role', 'Joined', 'Status', '']} empty={list.data!.items.length === 0}>
             {list.data!.items.map((u) => (
               <tr key={u.id}><td className="td font-medium">{u.fullName}</td><td className="td">{u.email}</td><td className="td">{u.role}</td><td className="td">{shortDate(u.createdAtUtc)}</td>
-                <td className="td">{u.isActive ? 'Active' : 'Disabled'}</td>
+                <td className="td"><span className={"admin-badge " + (u.isActive ? "is-active" : "is-inactive")}>{u.isActive ? 'Active' : 'Disabled'}</span></td>
                 <td className="td">{u.id !== me?.id && <button className="text-brand-700 hover:underline" onClick={() => toggle(u)}>{u.isActive ? 'Disable' : 'Enable'}</button>}</td></tr>
             ))}
           </Table>
@@ -38,13 +38,13 @@ export function CustomersAdmin() {
 
 export function ReviewsAdmin() {
   const [page, setPage] = useState(1);
+  const [confirming, setConfirming] = useState<Review | null>(null);
   const list = useAsync((signal) => api<Paged<Review>>(`/api/admin/reviews?page=${page}&pageSize=15`, { signal }), [page]);
   const setVisible = async (r: Review, isVisible: boolean) => {
     try { await api(`/api/admin/reviews/${r.id}/visibility`, { method: 'PUT', body: { isVisible } }); toast.success(isVisible ? 'Review published.' : 'Review hidden.'); list.reload(); }
     catch (e) { toast.error(e instanceof ApiError ? e.message : 'Failed.'); }
   };
   const remove = async (r: Review) => {
-    if (!confirm('Delete this review permanently?')) return;
     try { await api(`/api/reviews/${r.id}`, { method: 'DELETE' }); toast.success('Review deleted.'); list.reload(); }
     catch (e) { toast.error(e instanceof ApiError ? e.message : 'Failed.'); }
   };
@@ -56,12 +56,25 @@ export function ReviewsAdmin() {
           <Table head={['Review', 'Author', 'Date', 'Visibility', '']} empty={list.data!.items.length === 0}>
             {list.data!.items.map((r) => (
               <tr key={r.id}><td className="td max-w-md"><Rating value={r.rating} /><p className="font-medium">{r.title}</p><p className="text-slate-600">{r.body}</p></td>
-                <td className="td">{r.userName}</td><td className="td">{shortDate(r.createdAtUtc)}</td><td className="td">{r.isVisible ? 'Visible' : 'Hidden'}</td>
-                <td className="td whitespace-nowrap"><button className="me-3 text-brand-700 hover:underline" onClick={() => setVisible(r, !r.isVisible)}>{r.isVisible ? 'Hide' : 'Show'}</button><button className="text-red-600 hover:underline" onClick={() => remove(r)}>Delete</button></td></tr>
+                <td className="td">{r.userName}</td><td className="td">{shortDate(r.createdAtUtc)}</td><td className="td"><span className={"admin-badge " + (r.isVisible ? "is-success" : "is-inactive")}>{r.isVisible ? 'Visible' : 'Hidden'}</span></td>
+                <td className="td whitespace-nowrap"><button className="me-3 text-brand-700 hover:underline" onClick={() => setVisible(r, !r.isVisible)}>{r.isVisible ? 'Hide' : 'Show'}</button><button className="text-red-600 hover:underline" onClick={() => setConfirming(r)}>Delete</button></td></tr>
             ))}
           </Table>
           <Pagination page={list.data!.page} totalPages={list.data!.totalPages} onChange={setPage} />
         </>
+      )}
+      {confirming && (
+        <ConfirmDialog
+          title="Delete this review?"
+          description="This permanently removes the review from the catalog."
+          confirmLabel="Delete review"
+          onCancel={() => setConfirming(null)}
+          onConfirm={() => {
+            const review = confirming;
+            setConfirming(null);
+            void remove(review);
+          }}
+        />
       )}
     </>
   );
@@ -73,7 +86,7 @@ export function ReportsAdmin() {
   return (
     <>
       <PageTitle>Sales report</PageTitle>
-      <select className="input mb-4 max-w-[12rem]" aria-label="Period" value={days} onChange={(e) => setDays(Number(e.target.value))}>{[7, 30, 90, 180].map((d) => <option key={d} value={d}>Last {d} days</option>)}</select>
+      <div className="admin-toolbar"><select className="input max-w-[12rem]" aria-label="Period" value={days} onChange={(e) => setDays(Number(e.target.value))}>{[7, 30, 90, 180].map((d) => <option key={d} value={d}>Last {d} days</option>)}</select></div>
       {s.loading ? <Spinner /> : s.error || !s.data ? <ErrorState message={s.error ?? 'Failed'} onRetry={s.reload} /> : (
         <div className="space-y-6">
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
