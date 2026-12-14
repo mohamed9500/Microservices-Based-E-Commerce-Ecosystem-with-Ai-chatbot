@@ -100,7 +100,7 @@ export function PageTitle({ children, sub }: { children: ReactNode; sub?: string
 
 export const statusColor: Record<string, string> = {
   Pending: 'bg-slate-100 text-slate-700', AwaitingPayment: 'bg-amber-50 text-amber-800', Confirmed: 'bg-emerald-50 text-emerald-700',
-  Shipped: 'bg-sky-50 text-sky-700', Delivered: 'bg-emerald-100 text-emerald-800', Cancelled: 'bg-red-50 text-red-700',
+  Shipped: 'bg-brand-50 text-brand-700', Delivered: 'bg-emerald-100 text-emerald-800', Cancelled: 'bg-red-50 text-red-700',
 };
 
 export function StatusPill({ status }: { status: string }) {

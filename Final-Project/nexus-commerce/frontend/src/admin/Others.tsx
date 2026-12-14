@@ -77,7 +77,7 @@ export function ReportsAdmin() {
       {s.loading ? <Spinner /> : s.error || !s.data ? <ErrorState message={s.error ?? 'Failed'} onRetry={s.reload} /> : (
         <div className="space-y-6">
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <Stat label="Revenue (all time)" value={money(s.data.revenue)} /><Stat label="Revenue orders" value={s.data.revenueOrders} /><Stat label="Average order" value={money(s.data.averageOrderValue)} /><Stat label="All orders" value={s.data.totalOrders} />
+            <Stat label="Revenue (all time)" value={money(s.data.revenue)} /><Stat label="Collected" value={money(s.data.collectedRevenue)} /><Stat label="Awaiting collection" value={money(s.data.awaitingCollection)} /><Stat label="Revenue orders" value={s.data.revenueOrders} /><Stat label="Average order" value={money(s.data.averageOrderValue)} /><Stat label="All orders" value={s.data.totalOrders} />
           </div>
           <div className="card p-4"><h2 className="mb-2 font-semibold">Daily revenue (last {days} days)</h2><BarChart data={s.data.daily.map((d) => ({ label: d.date, value: d.revenue }))} format={(n) => money(n)} /></div>
           <div className="grid gap-6 lg:grid-cols-2">

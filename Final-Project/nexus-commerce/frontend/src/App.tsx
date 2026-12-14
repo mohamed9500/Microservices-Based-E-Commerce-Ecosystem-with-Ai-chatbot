@@ -7,6 +7,7 @@ import CartPage from './pages/Cart';
 import Checkout from './pages/Checkout';
 import Home from './pages/Home';
 import NotFound from './pages/NotFound';
+import OrderConfirmation from './pages/OrderConfirmation';
 import { OrderDetailPage, OrdersPage } from './pages/Orders';
 import ProductDetail from './pages/ProductDetail';
 import Products from './pages/Products';
@@ -40,6 +41,7 @@ export default function App() {
             <Route path="checkout" element={<Checkout />} />
             <Route path="orders" element={<OrdersPage />} />
             <Route path="orders/:id" element={<OrderDetailPage />} />
+            <Route path="order-confirmation/:id" element={<OrderConfirmation />} />
             <Route path="profile" element={<ProfilePage />} />
           </Route>
           <Route path="admin" element={<ProtectedRoute role="Admin" />}>

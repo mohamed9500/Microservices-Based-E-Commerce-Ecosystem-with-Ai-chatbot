@@ -25,6 +25,8 @@ export default function Dashboard() {
       <PageTitle sub="Live figures from the Order, Identity, Catalog and Inventory services.">Overview</PageTitle>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
         <Stat label="Revenue (confirmed orders)" value={money(stats.revenue)} hint="Confirmed, shipped and delivered" />
+        <Stat label="Collected" value={money(stats.collectedRevenue)} hint="Money actually received: card payments, and cash-on-delivery orders marked collected" />
+        <Stat label="Awaiting collection" value={money(stats.awaitingCollection)} hint="Cash-on-delivery money the couriers have not brought back yet" />
         <Stat label="Orders" value={stats.totalOrders} hint={`${stats.byStatus.Pending + stats.byStatus.AwaitingPayment} in progress`} />
         <Stat label="Average order value" value={money(stats.averageOrderValue)} />
         <Stat label="Customers & staff" value={users} />

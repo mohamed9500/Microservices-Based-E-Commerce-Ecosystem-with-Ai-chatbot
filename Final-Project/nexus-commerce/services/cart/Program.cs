@@ -6,6 +6,7 @@ using Nexus.Cart;
 using Nexus.Cart.Clients;
 using Nexus.Cart.Data;
 using Nexus.Cart.Endpoints;
+using Nexus.Cart.Messaging;
 using Nexus.Contracts.Events;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -14,13 +15,11 @@ builder.Services.AddServiceDbContext<CartDb>(builder.Configuration);
 builder.Services.AddServiceClient<ICatalogClient, CatalogClient>(builder.Configuration, "Catalog");
 builder.Services.AddServiceClient<IInventoryClient, InventoryClient>(builder.Configuration, "Inventory");
 
-// When an order is created the customer's cart is emptied (idempotent via the inbox).
-builder.Services.AddMessaging<CartDb>(builder.Configuration, "cart.q", r => r.On<OrderCreated>(async (sp, e, ct) =>
-{
-    var db = sp.GetRequiredService<CartDb>();
-    var rows = await db.Items.Where(i => i.UserId == e.UserId).ToListAsync(ct);
-    db.Items.RemoveRange(rows);
-}));
+// The cart is emptied when the order is confirmed, not when it is placed (idempotent via the inbox): a card payment
+// that fails or expires keeps the basket so the customer can try again.
+builder.Services.AddScoped<CartCleanup>();
+builder.Services.AddMessaging<CartDb>(builder.Configuration, "cart.q", r => r
+    .On<OrderConfirmed>((sp, e, ct) => sp.GetRequiredService<CartCleanup>().OnOrderConfirmedAsync(e, ct)));
 
 var app = builder.Build();
 app.UseNexusDefaults();

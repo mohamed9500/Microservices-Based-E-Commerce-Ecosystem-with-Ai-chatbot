@@ -22,6 +22,8 @@ public sealed class OrderDb(DbContextOptions<OrderDb> options) : DbContext(optio
             e.Property(x => x.ShippingFee).HasPrecision(18, 2);
             e.Property(x => x.Total).HasPrecision(18, 2);
             e.Property(x => x.Currency).HasMaxLength(3);
+            e.Property(x => x.ChargedAmount).HasPrecision(18, 2);
+            e.Property(x => x.ChargedCurrency).HasMaxLength(3);
             e.Property(x => x.UserEmail).HasMaxLength(256);
             e.Property(x => x.CustomerName).HasMaxLength(150);
             e.Property(x => x.PaymentMethod).HasMaxLength(30);

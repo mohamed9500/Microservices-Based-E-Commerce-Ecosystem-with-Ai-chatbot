@@ -85,7 +85,7 @@ export function ChatWidget() {
           <header className="flex items-center justify-between gap-2 bg-brand-700 px-4 py-3 text-white">
             <div className="min-w-0">
               <h2 className="font-semibold">{t('chat.title')}</h2>
-              <p className="truncate text-xs text-indigo-100">{status ? (status.mode === 'llm' ? `${t('chat.llm')} (${status.provider})` : t('chat.fallback')) : '…'}</p>
+              <p className="truncate text-xs text-white/75">{status ? (status.mode === 'llm' ? `${t('chat.llm')} (${status.provider})` : t('chat.fallback')) : '…'}</p>
             </div>
             <div className="flex items-center gap-2">
               <button className="rounded-md bg-white/15 px-2 py-1 text-xs hover:bg-white/25" onClick={newChat}>{t('chat.new')}</button>

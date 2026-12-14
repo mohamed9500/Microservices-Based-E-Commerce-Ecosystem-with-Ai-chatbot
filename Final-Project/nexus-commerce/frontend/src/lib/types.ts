@@ -20,10 +20,19 @@ export interface Order {
   shipName: string; shipLine1: string; shipCity: string; shipPostalCode: string; shipCountry: string; shipPhone: string;
   failureReason?: string | null; createdAtUtc: string; updatedAtUtc: string; items: OrderItem[];
   userId?: string; userEmail?: string; customerName?: string;
+  /** What the card was actually charged, when the provider charged a different currency (e.g. EGP for a USD order). */
+  chargedAmount?: number | null; chargedCurrency?: string | null;
+  /** Cash on delivery: when the store marked the money as collected. Null = still owed. */
+  moneyCollectedAtUtc?: string | null; codPhoneConfirmed?: boolean;
 }
-export interface OrderStats { totalOrders: number; revenueOrders: number; revenue: number; averageOrderValue: number; byStatus: Record<string, number>; daily: { date: string; orders: number; revenue: number }[]; topProducts: { productId: string; name: string; quantity: number; revenue: number }[] }
+export interface OrderStats { totalOrders: number; revenueOrders: number; revenue: number; averageOrderValue: number; byStatus: Record<string, number>; daily: { date: string; orders: number; revenue: number }[]; topProducts: { productId: string; name: string; quantity: number; revenue: number }[]; collectedRevenue: number; awaitingCollection: number }
 export interface AdminStock { productId: string; onHand: number; reserved: number; available: number; updatedAtUtc: string }
-export interface Payment { id: string; orderId: string; amount: number; currency: string; provider: string; isMock: boolean; status: string; failureReason?: string; createdAtUtc: string; notice: string }
+export interface Payment {
+  id: string; orderId: string; amount: number; currency: string; provider: string; isMock: boolean; status: string; failureReason?: string | null; createdAtUtc: string; notice: string;
+  paymentMethod?: string | null; canPay?: boolean; chargedAmount?: number | null; chargedCurrency?: string | null; payBeforeUtc?: string | null; testMode?: boolean;
+  duplicateTransactionId?: string | null;
+}
+export interface PaymentMethodsInfo { methods: { id: string; kind: 'card' | 'cod' | 'mock' }[]; allowMock: boolean; paymob: { enabled: boolean; testMode: boolean; currency: string } }
 export interface ProductCardData { id: string; name: string; price: number; currency: string; imageUrl: string; category: string; brand: string; availability: StockStatus; rating?: number | null }
 export interface ChatResponse { conversationId: string | null; reply: string; mode: 'llm' | 'fallback'; provider?: string | null; degraded: boolean; notice?: string | null; products: ProductCardData[] }
 export interface AssistantStatus { mode: 'llm' | 'fallback'; provider?: string | null; message: string }

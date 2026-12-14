@@ -174,6 +174,8 @@ services:
       <<: *dotnet-env
       ConnectionStrings__Default: "Server=sqlserver,1433;Database=nexus_orders;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True;Encrypt=False"
       Services__Cart: http://cart:8080
+      # Cash on delivery ships before any money arrives: orders above this total must be paid by card.
+      Checkout__CashOnDelivery__MaxTotal: ${CASH_ON_DELIVERY_MAX_TOTAL:-300}
     depends_on:
       sqlserver: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
@@ -196,6 +198,21 @@ services:
     environment:
       <<: *dotnet-env
       ConnectionStrings__Default: "Server=sqlserver,1433;Database=nexus_payments;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True;Encrypt=False"
+      # Paymob card checkout (leave the keys empty to offer only the mock payment)
+      Payments__Paymob__SecretKey: ${PAYMOB_SECRET_KEY:-}
+      Payments__Paymob__PublicKey: ${PAYMOB_PUBLIC_KEY:-}
+      Payments__Paymob__HmacSecret: ${PAYMOB_HMAC_SECRET:-}
+      Payments__Paymob__IntegrationIds: ${PAYMOB_INTEGRATION_ID:-}
+      Payments__Paymob__Currency: ${PAYMOB_CURRENCY:-EGP}
+      Payments__Paymob__ExchangeRate: ${PAYMOB_EXCHANGE_RATE:-0}
+      Payments__Paymob__CheckoutUrl: ${PAYMOB_CHECKOUT_URL:-https://eg.checkout.paymob.com/}
+      Payments__Paymob__ReturnUrl: ${PAYMOB_RETURN_URL:-http://localhost:3000/api/payments/paymob/return}
+      Payments__Paymob__NotificationUrl: ${PAYMOB_WEBHOOK_URL:-}
+      Payments__Paymob__FrontendUrl: ${STOREFRONT_URL:-http://localhost:3000}
+      # How long a card order waits for the customer before it is cancelled and its stock released.
+      Payments__Paymob__ExpireAfterMinutes: ${PAYMOB_PAY_WINDOW_MINUTES:-60}
+      # Demo (mock_success / mock_decline) payments. Development only: set false for any store that takes real orders.
+      Payments__AllowMock: ${PAYMENTS_ALLOW_MOCK:-true}
     depends_on:
       sqlserver: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
@@ -222,6 +239,9 @@ services:
       Email__Smtp__Port: ${SMTP_PORT:-587}
       Email__Smtp__User: ${SMTP_USER:-}
       Email__Smtp__Password: ${SMTP_PASSWORD:-}
+      Email__From: ${SMTP_FROM:-}
+      Email__OrderAlertTo: ${ORDER_ALERT_EMAIL:-}
+      Email__Smtp__TimeoutSeconds: ${SMTP_TIMEOUT_SECONDS:-10}
     depends_on:
       sqlserver: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
