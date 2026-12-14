@@ -3,7 +3,6 @@ import {
   Link,
   NavLink,
   Outlet,
-  useLocation,
   useNavigate,
 } from "react-router-dom";
 import { useT } from "../lib/i18n";
@@ -44,12 +43,7 @@ export function Layout() {
   const wishCount = useWishlist((s) => s.ids.length);
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
-  const location = useLocation();
   const navigate = useNavigate();
-  const isAdminRoute =
-    location.pathname === "/admin" || location.pathname.startsWith("/admin/");
-  const shellClass =
-    !isAdminRoute && theme === "dark" ? "customer-shell" : "";
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -80,9 +74,7 @@ export function Layout() {
   const count = cart.cart?.itemCount ?? 0;
 
   return (
-    <div
-      className={`flex min-h-screen flex-col ${shellClass}`}
-    >
+    <div className="flex min-h-screen flex-col">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-white focus:p-3"
@@ -139,6 +131,7 @@ export function Layout() {
                 theme === "light" ? t("theme.dark") : t("theme.light")
               }
               title={theme === "light" ? t("theme.dark") : t("theme.light")}
+              aria-pressed={theme === "dark"}
             >
               {theme === "light" ? "☾" : "☀"}
             </button>
