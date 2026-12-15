@@ -309,6 +309,27 @@
   color: var(--theme-brand-deep);
 }
 
+/* Keep the wide composite hero artwork inside its column, regardless of legacy image styles. */
+.storefront-hero__media {
+  min-width: 0;
+  overflow: visible;
+}
+
+.storefront-hero img.storefront-hero__image {
+  display: block;
+  height: auto;
+  max-height: 240px;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+@media (min-width: 1024px) {
+  .storefront-hero img.storefront-hero__image {
+    max-height: 320px;
+  }
+}
+
 :root:not(.dark) .btn-primary,
 .dark .btn-primary {
   border-color: var(--theme-brand);
