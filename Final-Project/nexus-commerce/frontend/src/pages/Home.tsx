@@ -52,8 +52,8 @@ export default function Home() {
 
   return (
     <>
-      <section className="storefront-hero relative overflow-hidden bg-brand-900 text-white">
-        <div className="container-page relative py-16 sm:py-24">
+      <section className="storefront-hero relative bg-brand-900 text-white">
+        <div className="container-page grid items-center gap-5 py-7 sm:gap-6 sm:py-8 lg:min-h-[30rem] lg:grid-cols-2 lg:gap-10 lg:py-8">
           <div className="storefront-hero__copy relative z-10 max-w-2xl animate-fadeIn">
             <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl">
               {t("home.hero.title")}
@@ -74,22 +74,18 @@ export default function Home() {
               </button>
             </div>
           </div>
-          <img
-            src="/images/hero-products.png"
-            alt=""
-            aria-hidden="true"
-            className="storefront-hero__image pointer-events-none mx-auto mt-8 block h-auto w-full max-w-[17rem] object-contain md:absolute md:right-0 md:top-1/2 md:mx-0 md:mt-0 md:w-[48%] md:max-w-none md:max-h-[90%] md:-translate-y-1/2 md:object-right"
-          />
-          <img
-            src="/images/hero-cutouts/tablet.png"
-            alt=""
-            aria-hidden="true"
-            className="storefront-hero__tablet pointer-events-none"
-          />
+          <div className="storefront-hero__media flex min-h-0 items-center justify-center">
+            <img
+              src="/images/hero-products.png"
+              alt=""
+              aria-hidden="true"
+              className="storefront-hero__image pointer-events-none block h-auto max-h-[240px] w-auto max-w-full object-contain lg:max-h-[320px]"
+            />
+          </div>
         </div>
       </section>
 
-      <section className="storefront-collections container-page mt-12">
+      <section className="storefront-collections container-page mt-8 lg:mt-6">
         <h2 className="mb-5 text-2xl font-bold">{t("home.collections")}</h2>
         {categories.error ? (
           <ErrorState message={categories.error} onRetry={categories.reload} />
