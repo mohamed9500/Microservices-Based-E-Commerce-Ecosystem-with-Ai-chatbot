@@ -8,9 +8,9 @@ A complete e-commerce **microservices** platform with an **AI shopping assistant
 * **AI:** provider-independent assistant (OpenAI-compatible or Anthropic) with a deterministic fallback that works with no API key
 * **Ops:** Docker Compose, health checks, structured JSON logs, correlation ids
 
-> **Read [`PROJECT_STATUS.md`](PROJECT_STATUS.md) first.** It states exactly what has and has not been built, run and
-> verified. This project was generated in an environment **without** the .NET SDK, Docker or network access, so it
-> has **not been compiled or started yet**. The first `docker compose up --build` (or `dotnet build`) is its first real compile.
+> The whole stack builds and runs with `docker compose up --build` (14 containers), and the backend and frontend test
+> suites run with `dotnet test` and `npm test` (see §8). Checkout supports **cash on delivery** and **card payment through
+> Paymob (test mode)**, and confirmed orders send an email to the customer and an alert to the store owner.
 
 ---
 
@@ -151,6 +151,7 @@ RabbitMQ order saga (confirm + decline), inventory consistency, mock payment, re
 
 ## 10. Security notes and limitations
 See [`docs/security.md`](docs/security.md). Highlights: JWT in `sessionStorage` (XSS-exposed by design of SPAs; no refresh
-tokens/revocation), no email verification or password reset, in-process rate limiting (per instance), the payment provider is
-a **mock** (no card data is collected anywhere), development SQL/RabbitMQ ports are published to the host, and the
+tokens/revocation), no email verification or password reset, in-process rate limiting (per instance), card payments go through
+**Paymob in test mode** and the card is entered on Paymob's own checkout page (the store never collects card data), cash on
+delivery is also available, a mock payment provider exists for development only, development SQL/RabbitMQ ports are published to the host, and the
 whole stack is a reference implementation – not hardened for production.
